@@ -1,7 +1,0 @@
-.gradle/
-build/
-target/
-remappedSrc/
-*.iml
-.idea/
-.vscode/
