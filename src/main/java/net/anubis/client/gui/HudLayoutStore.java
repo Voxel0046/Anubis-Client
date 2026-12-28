@@ -18,7 +18,7 @@ import net.anubis.client.imgui.ImGuiManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 public final class HudLayoutStore {
@@ -237,7 +237,7 @@ public final class HudLayoutStore {
         HudLayoutStore.ConfigFile config;
         try {
             config = (HudLayoutStore.ConfigFile)GSON.fromJson(layout, HudLayoutStore.ConfigFile.class);
-        } catch (RuntimeException var5) {
+        } catch (RuntimeException ignored) {
             return null;
         }
 
@@ -284,11 +284,11 @@ public final class HudLayoutStore {
 
             try {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException var8) {
+            } catch (IOException ignored) {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException var10) {
-            AnubisClientMod.LOGGER.warn("[Anubis] Failed to save HUD layout config", var10);
+        } catch (IOException e) {
+            AnubisClientMod.LOGGER.warn("[Anubis] Failed to save HUD layout config", e);
         }
     }
 
@@ -306,8 +306,8 @@ public final class HudLayoutStore {
                             return;
                         }
                     }
-                } catch (RuntimeException | IOException var7) {
-                    AnubisClientMod.LOGGER.warn("[Anubis] Failed to load HUD layout config; using defaults", var7);
+                } catch (RuntimeException | IOException e) {
+                    AnubisClientMod.LOGGER.warn("[Anubis] Failed to load HUD layout config; using defaults", e);
                     this.elements.clear();
                     this.installDefaults();
                 }
@@ -396,8 +396,8 @@ public final class HudLayoutStore {
         float margin = Math.round(10.0F * uiScale());
         float gap = Math.round(6.0F * uiScale());
         float coordsBottom = margin + this.existingHeight("coordinates", 28.0F) + gap;
-        String var7 = state.id;
-        switch (var7) {
+        String str = state.id;
+        switch (str) {
             case "potion_tracker":
                 state.x = Math.max(margin, screenW - margin - Math.max(1.0F, state.width));
                 state.y = Math.max(margin, screenH - margin - Math.max(1.0F, state.height));
@@ -490,7 +490,7 @@ public final class HudLayoutStore {
     }
 
     private static float vanillaGuiScale() {
-        return Math.max(1, class_310.method_1551().method_22683().method_4495());
+        return Math.max(1, MinecraftClient.getInstance().getWindow().getScaleFactor());
     }
 
     private float firstFreeY(HudLayoutStore.HudElementState state, float startY, float gap) {

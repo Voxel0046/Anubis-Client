@@ -3,11 +3,11 @@ package net.anubis.client.module.impl.render.character;
 import net.anubis.client.module.impl.render.character.kit.Bone;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10055;
-import net.minecraft.class_12122;
-import net.minecraft.class_1306;
-import net.minecraft.class_3532;
-import net.minecraft.class_572.class_573;
+import net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.util.Arm;
+import net.minecraft.util.SwingAnimationType;
+import net.minecraft.util.math.MathHelper;
 
 @Environment(EnvType.CLIENT)
 final class CharacterJoints {
@@ -22,8 +22,8 @@ final class CharacterJoints {
     private CharacterJoints() {
     }
 
-    static float angle(class_10055 state, Bone bone, float swing) {
-        float fade = !state.field_53411 && !state.field_53459 ? 1.0F - state.field_53403 * 0.8F : 0.0F;
+    static float angle(PlayerEntityRenderState state, Bone bone, float swing) {
+        float fade = !state.isGliding && !state.usingRiptide ? 1.0F - state.leaningPitch * 0.8F : 0.0F;
         if (fade <= 0.0F) {
             return 0.0F;
         } else if (bone.leg()) {
@@ -33,14 +33,14 @@ final class CharacterJoints {
         }
     }
 
-    private static float knee(class_10055 state, Bone bone) {
-        if (state.field_53413) {
+    private static float knee(PlayerEntityRenderState state, Bone bone) {
+        if (state.hasVehicle) {
             return CharacterModule.seat(state);
         } else {
-            float speed = Math.min(1.0F, state.field_53451 / state.field_53405);
-            float phase = state.field_53450 * 0.6662F + (bone == Bone.LEFT_LEG ? (float) Math.PI : 0.0F);
-            float flex = speed * (0.1F + 0.85F * Math.max(0.0F, class_3532.method_15374(phase)));
-            if (state.field_53410) {
+            float speed = Math.min(1.0F, state.limbSwingAmplitude / state.limbAmplitudeInverse);
+            float phase = state.limbSwingAnimationProgress * 0.6662F + (bone == Bone.LEFT_LEG ? (float) Math.PI : 0.0F);
+            float flex = speed * (0.1F + 0.85F * Math.max(0.0F, MathHelper.sin(phase)));
+            if (state.isInSneakingPose) {
                 flex += 0.62F;
             }
 
@@ -48,32 +48,32 @@ final class CharacterJoints {
         }
     }
 
-    private static float elbow(class_10055 state, Bone bone, float swing) {
+    private static float elbow(PlayerEntityRenderState state, Bone bone, float swing) {
         boolean right = bone == Bone.RIGHT_ARM;
-        class_573 pose = right ? state.field_55304 : state.field_55306;
-        class_573 other = right ? state.field_55306 : state.field_55304;
-        if (other.method_30156()) {
+        ArmPose pose = right ? state.rightArmPose : state.leftArmPose;
+        ArmPose other = right ? state.leftArmPose : state.rightArmPose;
+        if (other.isTwoHanded()) {
             return 0.0F;
         } else {
-            float speed = Math.min(1.0F, state.field_53451 / state.field_53405);
+            float speed = Math.min(1.0F, state.limbSwingAmplitude / state.limbAmplitudeInverse);
 
             float flex = switch (pose) {
-                case field_3409 -> 0.16F + 0.45F * Math.max(0.0F, -swing) + 0.3F * speed;
-                case field_3410 -> 0.3F + 0.2F * speed;
-                case field_3406 -> 0.55F;
-                case field_42877 -> 0.4F;
+                case EMPTY -> 0.16F + 0.45F * Math.max(0.0F, -swing) + 0.3F * speed;
+                case ITEM -> 0.3F + 0.2F * speed;
+                case BLOCK -> 0.55F;
+                case BRUSH -> 0.4F;
                 default -> 0.0F;
             };
             if (flex <= 0.0F) {
                 return 0.0F;
             } else {
-                if (state.field_53410) {
+                if (state.isInSneakingPose) {
                     flex += 0.2F;
                 }
 
-                class_1306 arm = right ? class_1306.field_6183 : class_1306.field_6182;
-                if (state.field_63604 > 0.0F && state.field_53408 == arm && state.field_63603 == class_12122.field_63399) {
-                    flex += 0.6F * class_3532.method_15374(state.field_63604 * (float) Math.PI);
+                Arm arm = right ? Arm.RIGHT : Arm.LEFT;
+                if (state.handSwingProgress > 0.0F && state.preferredArm == arm && state.swingAnimationType == SwingAnimationType.WHACK) {
+                    flex += 0.6F * MathHelper.sin(state.handSwingProgress * (float) Math.PI);
                 }
 
                 return Math.min(1.6F, flex);

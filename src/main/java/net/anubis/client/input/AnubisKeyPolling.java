@@ -3,15 +3,15 @@ package net.anubis.client.input;
 import imgui.glfw.AnubisKeys;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1041;
-import net.minecraft.class_3675;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.Window;
 
 @Environment(EnvType.CLIENT)
 public final class AnubisKeyPolling {
     private AnubisKeyPolling() {
     }
 
-    public static boolean isKeyDown(class_1041 window, int key) {
-        return AnubisKeys.isAndroid() ? AnubisKeys.getKey(window.method_4490(), key) == 1 : class_3675.method_15987(window, key);
+    public static boolean isKeyDown(Window window, int key) {
+        return AnubisKeys.isAndroid() ? AnubisKeys.getKey(window.getHandle(), key) == 1 : InputUtil.isKeyPressed(window, key);
     }
 }

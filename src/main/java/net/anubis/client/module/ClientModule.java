@@ -201,24 +201,24 @@ public class ClientModule {
                         this.disableRequested = false;
                         this.switchTo(false);
                     }
-                } catch (Throwable var41) {
+                } catch (Throwable e) {
                     this.enabling = false;
                     this.disableRequested = false;
 
                     try {
                         this.switchTo(false);
-                    } catch (Throwable var40) {
-                        if (var40 != var41) {
-                            var41.addSuppressed(var40);
+                    } catch (Throwable ex) {
+                        if (ex != e) {
+                            e.addSuppressed(ex);
                         }
 
-                        if (var40 instanceof Error error) {
+                        if (ex instanceof Error error) {
                             throw error;
                         }
                     }
 
-                    LOGGER.error("Failed to enable module '{}'; activation rolled back", this.name, var41);
-                    if (var41 instanceof Error error) {
+                    LOGGER.error("Failed to enable module '{}'; activation rolled back", this.name, e);
+                    if (e instanceof Error error) {
                         throw error;
                     }
                 }
@@ -227,8 +227,8 @@ public class ClientModule {
 
                 try {
                     this.onDisable();
-                } catch (RuntimeException var37) {
-                    LOGGER.error("Failed to deactivate module '{}'", this.name, var37);
+                } catch (RuntimeException e) {
+                    LOGGER.error("Failed to deactivate module '{}'", this.name, e);
                 } finally {
                     try {
                         this.ownedListeners.forEach(ListenerHandle::unregister);

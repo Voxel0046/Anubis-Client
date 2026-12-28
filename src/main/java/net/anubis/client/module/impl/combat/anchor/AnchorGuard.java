@@ -12,36 +12,35 @@ import net.anubis.client.util.pvp.RotationUtils;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1268;
-import net.minecraft.class_1661;
-import net.minecraft.class_1747;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2246;
-import net.minecraft.class_2248;
-import net.minecraft.class_2338;
-import net.minecraft.class_2343;
-import net.minecraft.class_2346;
-import net.minecraft.class_2350;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_265;
-import net.minecraft.class_2680;
-import net.minecraft.class_2682;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_3959;
-import net.minecraft.class_3965;
-import net.minecraft.class_638;
-import net.minecraft.class_746;
-import net.minecraft.class_1269.class_9860;
-import net.minecraft.class_1269.class_9861;
-import net.minecraft.class_2350.class_2351;
-import net.minecraft.class_2350.class_2352;
-import net.minecraft.class_2350.class_2353;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.FallingBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.ActionResult.Success;
+import net.minecraft.util.ActionResult.SwingSource;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.util.math.Direction.AxisDirection;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.EmptyBlockView;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
 
 @Environment(EnvType.CLIENT)
 public final class AnchorGuard {
@@ -53,47 +52,47 @@ public final class AnchorGuard {
     private AnchorGuard() {
     }
 
-    public static AnchorGuard.Spot find(class_638 level, class_746 player, class_2338 anchor, class_243 sightline) {
-        class_243 blast = class_243.method_24953(anchor);
-        class_238 body = player.method_5829();
-        List<class_243> points = bodyPoints(body);
-        List<class_243> open = new ArrayList<>(points.size());
+    public static AnchorGuard.Spot find(ClientWorld level, ClientPlayerEntity player, BlockPos anchor, Vec3d sightline) {
+        Vec3d blast = Vec3d.ofCenter(anchor);
+        Box body = player.getBoundingBox();
+        List<Vec3d> points = bodyPoints(body);
+        List<Vec3d> open = new ArrayList<>(points.size());
 
-        for (class_243 point : points) {
-            class_3965 hit = level.method_17742(new class_3959(point, blast, class_3960.field_17558, class_242.field_1348, player));
-            if (hit.method_17783() == class_240.field_1333 || hit.method_17777().equals(anchor)) {
+        for (Vec3d point : points) {
+            BlockHitResult hit = level.raycast(new RaycastContext(point, blast, ShapeType.COLLIDER, FluidHandling.NONE, player));
+            if (hit.getType() == Type.MISS || hit.getBlockPos().equals(anchor)) {
                 open.add(point);
             }
         }
 
-        class_2338 feet = player.method_24515();
+        BlockPos feet = player.getBlockPos();
         if (open.size() < Math.ceil(points.size() * 0.15)) {
             return new AnchorGuard.Spot(feet, null, null, null);
         } else {
             int needed = (int)Math.ceil(open.size() * 0.15);
-            class_243 eye = player.method_33571();
-            Set<class_2338> around = new LinkedHashSet<>();
+            Vec3d eye = player.getEyePos();
+            Set<BlockPos> around = new LinkedHashSet<>();
 
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx != 0 || dz != 0) {
-                        around.add(feet.method_10069(dx, 0, dz));
+                        around.add(feet.add(dx, 0, dz));
                     }
                 }
             }
 
-            for (class_2350 side : class_2353.field_11062) {
-                around.add(anchor.method_10093(side));
+            for (Direction side : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                around.add(anchor.offset(side));
             }
 
             List<AnchorGuard.Cell> cells = new ArrayList<>(around.size());
 
-            for (class_2338 pos : around) {
-                class_238 box = new class_238(pos);
-                if (!pos.equals(anchor) && !box.method_994(body) && !box.method_992(eye, sightline).isPresent()) {
+            for (BlockPos pos : around) {
+                Box box = new Box(pos);
+                if (!pos.equals(anchor) && !box.intersects(body) && !box.raycast(eye, sightline).isPresent()) {
                     int shade = shade(box, blast, open);
                     if (shade >= needed) {
-                        cells.add(new AnchorGuard.Cell(pos, shade, box.method_1005().method_1025(blast)));
+                        cells.add(new AnchorGuard.Cell(pos, shade, box.getCenter().squaredDistanceTo(blast)));
                     }
                 }
             }
@@ -101,9 +100,9 @@ public final class AnchorGuard {
             cells.sort(Comparator.comparingInt(AnchorGuard.Cell::shade).reversed().thenComparingDouble(AnchorGuard.Cell::distance));
 
             for (AnchorGuard.Cell cell : cells) {
-                class_2680 state = level.method_8320(cell.pos());
-                if (state.method_45474()) {
-                    AnchorGuard.Spot spot = state.method_26218(level, cell.pos()).method_1110()
+                BlockState state = level.getBlockState(cell.pos());
+                if (state.isReplaceable()) {
+                    AnchorGuard.Spot spot = state.getOutlineShape(level, cell.pos()).isEmpty()
                         ? supportFor(level, player, eye, cell.pos())
                         : direct(level, player, eye, cell.pos(), state);
                     if (spot != null) {
@@ -116,42 +115,42 @@ public final class AnchorGuard {
         }
     }
 
-    public static class_3965 hitAlong(class_638 level, class_746 player, Rotation look, AnchorGuard.Spot spot) {
-        class_3965 hit = trace(level, player, look);
-        if (hit == null || !hit.method_17777().equals(spot.support())) {
+    public static BlockHitResult hitAlong(ClientWorld level, ClientPlayerEntity player, Rotation look, AnchorGuard.Spot spot) {
+        BlockHitResult hit = trace(level, player, look);
+        if (hit == null || !hit.getBlockPos().equals(spot.support())) {
             return null;
-        } else if (spot.face() != null && hit.method_17780() != spot.face()) {
+        } else if (spot.face() != null && hit.getSide() != spot.face()) {
             return null;
         } else {
-            class_2338 placed = Crystals.placedObsidian(level, player, hit, level.method_8320(spot.support()));
+            BlockPos placed = Crystals.placedObsidian(level, player, hit, level.getBlockState(spot.support()));
             return spot.pos().equals(placed) ? hit : null;
         }
     }
 
-    public static class_3965 anchorHit(class_638 level, class_746 player, class_2338 anchor) {
+    public static BlockHitResult anchorHit(ClientWorld level, ClientPlayerEntity player, BlockPos anchor) {
         Rotation sent = ServerRotation.sent();
-        class_3965 hit = sent == null ? null : trace(level, player, sent);
-        return hit != null && hit.method_17777().equals(anchor) ? hit : null;
+        BlockHitResult hit = sent == null ? null : trace(level, player, sent);
+        return hit != null && hit.getBlockPos().equals(anchor) ? hit : null;
     }
 
-    public static boolean isGuardBlock(class_1799 stack) {
-        if (stack.method_7909() instanceof class_1747 item) {
-            class_2248 block = item.method_7711();
-            return !(block instanceof class_2343) && !(block instanceof class_2346) && block != class_2246.field_23152 && block != class_2246.field_10375
-                ? block.method_9564().method_26234(class_2682.field_12294, class_2338.field_10980)
+    public static boolean isGuardBlock(ItemStack stack) {
+        if (stack.getItem() instanceof BlockItem item) {
+            Block block = item.getBlock();
+            return !(block instanceof BlockEntityProvider) && !(block instanceof FallingBlock) && block != Blocks.RESPAWN_ANCHOR && block != Blocks.TNT
+                ? block.getDefaultState().isFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN)
                 : false;
         } else {
             return false;
         }
     }
 
-    public static int detonatorSlot(class_1661 inventory) {
-        int totem = Crystals.hotbarSlotOf(inventory, class_1802.field_8288);
+    public static int detonatorSlot(PlayerInventory inventory) {
+        int totem = Crystals.hotbarSlotOf(inventory, Items.TOTEM_OF_UNDYING);
         if (totem != -1) {
             return totem;
         } else {
-            for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-                if (Crystals.isCombatItem(inventory.method_5438(slot))) {
+            for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+                if (Crystals.isCombatItem(inventory.getStack(slot))) {
                     return slot;
                 }
             }
@@ -160,7 +159,7 @@ public final class AnchorGuard {
         }
     }
 
-    public static int detonatorRoute(class_1661 inventory, class_1799 main) {
+    public static int detonatorRoute(PlayerInventory inventory, ItemStack main) {
         if (Crystals.isCombatItem(main)) {
             return -2;
         } else {
@@ -169,51 +168,51 @@ public final class AnchorGuard {
         }
     }
 
-    public static class_243 anchorAim(class_638 level, class_746 player, class_2338 anchor) {
-        class_243 eye = player.method_33571();
-        class_238 box = new class_238(anchor).method_1011(0.1);
-        class_243 point = new class_243(
-            class_3532.method_15350(eye.field_1352, box.field_1323, box.field_1320),
-            class_3532.method_15350(eye.field_1351, box.field_1322, box.field_1325),
-            class_3532.method_15350(eye.field_1350, box.field_1321, box.field_1324)
+    public static Vec3d anchorAim(ClientWorld level, ClientPlayerEntity player, BlockPos anchor) {
+        Vec3d eye = player.getEyePos();
+        Box box = new Box(anchor).contract(0.1);
+        Vec3d point = new Vec3d(
+            MathHelper.clamp(eye.x, box.minX, box.maxX),
+            MathHelper.clamp(eye.y, box.minY, box.maxY),
+            MathHelper.clamp(eye.z, box.minZ, box.maxZ)
         );
-        class_3965 hit = trace(level, player, ServerRotation.next(player, RotationUtils.fromTo(eye, point)));
-        return hit != null && hit.method_17777().equals(anchor) ? point : null;
+        BlockHitResult hit = trace(level, player, ServerRotation.next(player, RotationUtils.fromTo(eye, point)));
+        return hit != null && hit.getBlockPos().equals(anchor) ? point : null;
     }
 
-    public static void click(class_310 mc, class_746 player, class_3965 hit) {
-        class_1799 held = player.method_6047();
-        int countBefore = held.method_7947();
-        if (mc.field_1761.method_2896(player, class_1268.field_5808, hit) instanceof class_9860 success && success.comp_2909() == class_9861.field_52427) {
-            player.method_6104(class_1268.field_5808);
-            if (!held.method_7960() && (held.method_7947() != countBefore || player.method_56992())) {
-                mc.field_1773.field_4012.method_3215(class_1268.field_5808);
+    public static void click(MinecraftClient mc, ClientPlayerEntity player, BlockHitResult hit) {
+        ItemStack held = player.getMainHandStack();
+        int countBefore = held.getCount();
+        if (mc.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit) instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
+            player.swingHand(Hand.MAIN_HAND);
+            if (!held.isEmpty() && (held.getCount() != countBefore || player.isInCreativeMode())) {
+                mc.gameRenderer.firstPersonRenderer.resetEquipProgress(Hand.MAIN_HAND);
             }
         }
 
         MeleeAttacks.claimTick(mc);
     }
 
-    private static AnchorGuard.Spot direct(class_638 level, class_746 player, class_243 eye, class_2338 pos, class_2680 state) {
-        AnchorGuard.Spot spot = new AnchorGuard.Spot(pos, pos, null, state.method_26218(level, pos).method_1107().method_996(pos).method_1005());
+    private static AnchorGuard.Spot direct(ClientWorld level, ClientPlayerEntity player, Vec3d eye, BlockPos pos, BlockState state) {
+        AnchorGuard.Spot spot = new AnchorGuard.Spot(pos, pos, null, state.getOutlineShape(level, pos).getBoundingBox().offset(pos).getCenter());
         Rotation look = ServerRotation.next(player, RotationUtils.fromTo(eye, spot.aim()));
         return hitAlong(level, player, look, spot) != null ? spot : null;
     }
 
-    public static AnchorGuard.Spot supportFor(class_638 level, class_746 player, class_243 eye, class_2338 cell) {
+    public static AnchorGuard.Spot supportFor(ClientWorld level, ClientPlayerEntity player, Vec3d eye, BlockPos cell) {
         AnchorGuard.Spot best = null;
         double bestDistance = Double.MAX_VALUE;
 
-        for (class_2350 side : class_2350.values()) {
-            class_2338 support = cell.method_10093(side);
-            class_2680 state = level.method_8320(support);
-            if (!state.method_45474()) {
-                class_265 shape = state.method_26218(level, support);
-                if (!shape.method_1110()) {
-                    class_2350 face = side.method_10153();
+        for (Direction side : Direction.values()) {
+            BlockPos support = cell.offset(side);
+            BlockState state = level.getBlockState(support);
+            if (!state.isReplaceable()) {
+                VoxelShape shape = state.getOutlineShape(level, support);
+                if (!shape.isEmpty()) {
+                    Direction face = side.getOpposite();
                     AnchorGuard.Spot spot = null;
 
-                    for (class_243 aim : faceAims(shape.method_1107().method_996(support), face)) {
+                    for (Vec3d aim : faceAims(shape.getBoundingBox().offset(support), face)) {
                         AnchorGuard.Spot candidate = new AnchorGuard.Spot(cell, support, face, aim);
                         Rotation look = ServerRotation.next(player, RotationUtils.fromTo(eye, aim));
                         if (hitAlong(level, player, look, candidate) != null) {
@@ -223,7 +222,7 @@ public final class AnchorGuard {
                     }
 
                     if (spot != null) {
-                        double distance = side == class_2350.field_11033 ? -1.0 : eye.method_1025(spot.aim());
+                        double distance = side == Direction.DOWN ? -1.0 : eye.squaredDistanceTo(spot.aim());
                         if (distance < bestDistance) {
                             best = spot;
                             bestDistance = distance;
@@ -236,35 +235,35 @@ public final class AnchorGuard {
         return best;
     }
 
-    private static List<class_243> faceAims(class_238 box, class_2350 face) {
-        class_2351 axis = face.method_10166();
-        double plane = face.method_10171() == class_2352.field_11056 ? box.method_990(axis) : box.method_1001(axis);
-        class_243 center = box.method_1005().method_38499(axis, plane);
-        List<class_243> aims = new ArrayList<>(5);
+    private static List<Vec3d> faceAims(Box box, Direction face) {
+        Axis axis = face.getAxis();
+        double plane = face.getDirection() == AxisDirection.POSITIVE ? box.getMax(axis) : box.getMin(axis);
+        Vec3d center = box.getCenter().withAxis(axis, plane);
+        List<Vec3d> aims = new ArrayList<>(5);
         aims.add(center);
 
-        for (class_2350 toward : class_2350.values()) {
-            class_2351 along = toward.method_10166();
+        for (Direction toward : Direction.values()) {
+            Axis along = toward.getAxis();
             if (along != axis) {
-                aims.add(center.method_43206(toward, (box.method_990(along) - box.method_1001(along)) * 0.3));
+                aims.add(center.offset(toward, (box.getMax(along) - box.getMin(along)) * 0.3));
             }
         }
 
         return aims;
     }
 
-    public static class_3965 trace(class_638 level, class_746 player, Rotation look) {
-        class_243 eye = player.method_33571();
-        class_243 reach = class_243.method_1030(look.pitch(), look.yaw()).method_1021(player.method_55754());
-        class_3965 hit = level.method_17742(new class_3959(eye, eye.method_1019(reach), class_3960.field_17559, class_242.field_1348, player));
-        return hit.method_17783() == class_240.field_1332 ? hit : null;
+    public static BlockHitResult trace(ClientWorld level, ClientPlayerEntity player, Rotation look) {
+        Vec3d eye = player.getEyePos();
+        Vec3d reach = Vec3d.fromPolar(look.pitch(), look.yaw()).multiply(player.getBlockInteractionRange());
+        BlockHitResult hit = level.raycast(new RaycastContext(eye, eye.add(reach), ShapeType.OUTLINE, FluidHandling.NONE, player));
+        return hit.getType() == Type.BLOCK ? hit : null;
     }
 
-    private static int shade(class_238 box, class_243 blast, List<class_243> points) {
+    private static int shade(Box box, Vec3d blast, List<Vec3d> points) {
         int blocked = 0;
 
-        for (class_243 point : points) {
-            if (box.method_992(point, blast).isPresent()) {
+        for (Vec3d point : points) {
+            if (box.raycast(point, blast).isPresent()) {
                 blocked++;
             }
         }
@@ -272,22 +271,22 @@ public final class AnchorGuard {
         return blocked;
     }
 
-    private static List<class_243> bodyPoints(class_238 body) {
-        double stepX = 1.0 / ((body.field_1320 - body.field_1323) * 2.0 + 1.0);
-        double stepY = 1.0 / ((body.field_1325 - body.field_1322) * 2.0 + 1.0);
-        double stepZ = 1.0 / ((body.field_1324 - body.field_1321) * 2.0 + 1.0);
+    private static List<Vec3d> bodyPoints(Box body) {
+        double stepX = 1.0 / ((body.maxX - body.minX) * 2.0 + 1.0);
+        double stepY = 1.0 / ((body.maxY - body.minY) * 2.0 + 1.0);
+        double stepZ = 1.0 / ((body.maxZ - body.minZ) * 2.0 + 1.0);
         double offsetX = (1.0 - Math.floor(1.0 / stepX) * stepX) / 2.0;
         double offsetZ = (1.0 - Math.floor(1.0 / stepZ) * stepZ) / 2.0;
-        List<class_243> points = new ArrayList<>();
+        List<Vec3d> points = new ArrayList<>();
 
         for (double fx = 0.0; fx <= 1.0; fx += stepX) {
             for (double fy = 0.0; fy <= 1.0; fy += stepY) {
                 for (double fz = 0.0; fz <= 1.0; fz += stepZ) {
                     points.add(
-                        new class_243(
-                            class_3532.method_16436(fx, body.field_1323, body.field_1320) + offsetX,
-                            class_3532.method_16436(fy, body.field_1322, body.field_1325),
-                            class_3532.method_16436(fz, body.field_1321, body.field_1324) + offsetZ
+                        new Vec3d(
+                            MathHelper.lerp(fx, body.minX, body.maxX) + offsetX,
+                            MathHelper.lerp(fy, body.minY, body.maxY),
+                            MathHelper.lerp(fz, body.minZ, body.maxZ) + offsetZ
                         )
                     );
                 }
@@ -298,11 +297,11 @@ public final class AnchorGuard {
     }
 
     @Environment(EnvType.CLIENT)
-    private record Cell(class_2338 pos, int shade, double distance) {
+    private record Cell(BlockPos pos, int shade, double distance) {
     }
 
     @Environment(EnvType.CLIENT)
-    public record Spot(class_2338 pos, class_2338 support, class_2350 face, class_243 aim) {
+    public record Spot(BlockPos pos, BlockPos support, Direction face, Vec3d aim) {
         public boolean standing() {
             return this.support == null;
         }

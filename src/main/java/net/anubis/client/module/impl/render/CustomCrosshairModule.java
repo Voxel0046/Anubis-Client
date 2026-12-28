@@ -15,21 +15,21 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_11631;
-import net.minecraft.class_12392;
-import net.minecraft.class_1309;
-import net.minecraft.class_1934;
-import net.minecraft.class_2338;
-import net.minecraft.class_239;
-import net.minecraft.class_310;
-import net.minecraft.class_3908;
-import net.minecraft.class_3965;
-import net.minecraft.class_3966;
-import net.minecraft.class_4061;
-import net.minecraft.class_408;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
-import net.minecraft.class_239.class_240;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.hud.debug.DebugHudEntries;
+import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.AttackIndicator;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.AttackRangeComponent;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.screen.NamedScreenHandlerFactory;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.GameMode;
 
 @Environment(EnvType.CLIENT)
 public final class CustomCrosshairModule extends ClientModule implements HudOverlayProvider {
@@ -97,8 +97,8 @@ public final class CustomCrosshairModule extends ClientModule implements HudOver
 
     @Override
     public void renderHudOverlay(ImDrawList dl, float screenW, float screenH) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         if (player != null && isVisible(mc)) {
             float dt = Math.min(Math.max(ImGui.getIO().getDeltaTime(), 0.0F), 0.1F);
             float scale = ImGuiManager.getInstance().uiScale();
@@ -116,40 +116,40 @@ public final class CustomCrosshairModule extends ClientModule implements HudOver
         }
     }
 
-    private static boolean isVisible(class_310 mc) {
-        if (mc.field_1687 == null || mc.field_1761 == null || mc.field_1690.field_1842) {
+    private static boolean isVisible(MinecraftClient mc) {
+        if (mc.world == null || mc.interactionManager == null || mc.options.hudHidden) {
             return false;
-        } else if (mc.field_1755 != null && !(mc.field_1755 instanceof class_408)) {
+        } else if (mc.currentScreen != null && !(mc.currentScreen instanceof ChatScreen)) {
             return false;
-        } else if (!mc.field_1690.method_31044().method_31034()) {
+        } else if (!mc.options.getPerspective().isFirstPerson()) {
             return false;
         } else {
-            return mc.field_61504.method_72772(class_11631.field_61583)
+            return mc.debugHudEntryList.isEntryVisible(DebugHudEntries.THREE_DIMENSIONAL_CROSSHAIR)
                 ? false
-                : mc.field_1761.method_2920() != class_1934.field_9219 || spectatorCanInteract(mc);
+                : mc.interactionManager.getCurrentGameMode() != GameMode.SPECTATOR || spectatorCanInteract(mc);
         }
     }
 
-    private static boolean spectatorCanInteract(class_310 mc) {
-        class_239 hit = mc.field_1765;
-        if (hit instanceof class_3966 entityHit) {
-            return entityHit.method_17782() instanceof class_3908;
-        } else if (hit instanceof class_3965 blockHit && hit.method_17783() == class_240.field_1332) {
-            class_2338 pos = blockHit.method_17777();
-            return mc.field_1687.method_8320(pos).method_26196(mc.field_1687, pos) != null;
+    private static boolean spectatorCanInteract(MinecraftClient mc) {
+        HitResult hit = mc.crosshairTarget;
+        if (hit instanceof EntityHitResult entityHit) {
+            return entityHit.getEntity() instanceof NamedScreenHandlerFactory;
+        } else if (hit instanceof BlockHitResult blockHit && hit.getType() == Type.BLOCK) {
+            BlockPos pos = blockHit.getBlockPos();
+            return mc.world.getBlockState(pos).createScreenHandlerFactory(mc.world, pos) != null;
         } else {
             return false;
         }
     }
 
-    private void updateMotion(class_310 mc, class_746 player, float dt) {
-        boolean onTarget = this.targetTint.get() && mc.field_1692 instanceof class_1309 living && living.method_5805();
+    private void updateMotion(MinecraftClient mc, ClientPlayerEntity player, float dt) {
+        boolean onTarget = this.targetTint.get() && mc.targetedEntity instanceof LivingEntity living && living.isAlive();
         this.tint = approach(this.tint, onTarget ? 1.0F : 0.0F, 14.0F, dt);
         float wanted = 0.0F;
         if (this.dynamicGap.get()) {
-            double moved = Math.hypot(player.method_23317() - player.field_6014, player.method_23321() - player.field_5969);
+            double moved = Math.hypot(player.getX() - player.lastX, player.getZ() - player.lastZ);
             float moving = (float)Math.min(1.0, moved / 0.28);
-            float swing = 1.0F - player.method_7261(0.0F);
+            float swing = 1.0F - player.getAttackCooldownProgress(0.0F);
             wanted = this.spread.get() * Math.max(moving, swing);
         }
 
@@ -181,9 +181,9 @@ public final class CustomCrosshairModule extends ClientModule implements HudOver
     }
 
     private float reachBelow(float length, float open, float thick) {
-        String var5 = this.style.get();
+        String str = this.style.get();
 
-        float below = switch (var5) {
+        float below = switch (str) {
             case "Dot" -> length * 0.5F;
             case "Circle" -> length + open + thick * 0.5F;
             case "X" -> (open + length) * 0.70710677F + thick * 0.5F;
@@ -258,9 +258,9 @@ public final class CustomCrosshairModule extends ClientModule implements HudOver
         dl.addRectFilled(x0 - grow, y0 - grow, x1 + grow, y1 + grow, color);
     }
 
-    private void drawCooldown(ImDrawList dl, class_310 mc, class_746 player, CustomCrosshairModule.Geometry g, int fill, float edge, float scale, float dt) {
-        boolean wanted = mc.field_1690.method_42565().method_41753() == class_4061.field_18152;
-        float charge = player.method_7261(0.0F);
+    private void drawCooldown(ImDrawList dl, MinecraftClient mc, ClientPlayerEntity player, CustomCrosshairModule.Geometry g, int fill, float edge, float scale, float dt) {
+        boolean wanted = mc.options.getAttackIndicator().getValue() == AttackIndicator.CROSSHAIR;
+        float charge = player.getAttackCooldownProgress(0.0F);
         boolean ready = wanted && readyOnTarget(mc, player, charge);
         this.barFill = ready ? 1.0F : Math.min(1.0F, charge);
         this.barAlpha = approach(this.barAlpha, !wanted || !ready && !(charge < 1.0F) ? 0.0F : 1.0F, 18.0F, dt);
@@ -282,14 +282,14 @@ public final class CustomCrosshairModule extends ClientModule implements HudOver
         }
     }
 
-    private static boolean readyOnTarget(class_310 mc, class_746 player, float charge) {
-        if (charge < 1.0F || !(mc.field_1692 instanceof class_1309 target && target.method_5805())) {
+    private static boolean readyOnTarget(MinecraftClient mc, ClientPlayerEntity player, float charge) {
+        if (charge < 1.0F || !(mc.targetedEntity instanceof LivingEntity target && target.isAlive())) {
             return false;
-        } else if (player.method_7279() <= 5.0F) {
+        } else if (player.getAttackCooldownProgressPerTick() <= 5.0F) {
             return false;
         } else {
-            class_12392 range = (class_12392)player.method_76694().method_58694(class_9334.field_64680);
-            return range == null || mc.field_1765 == null || range.method_76736(player, mc.field_1765.method_17784());
+            AttackRangeComponent range = (AttackRangeComponent)player.getActiveOrMainHandStack().get(DataComponentTypes.ATTACK_RANGE);
+            return range == null || mc.crosshairTarget == null || range.isWithinRange(player, mc.crosshairTarget.getPos());
         }
     }
 

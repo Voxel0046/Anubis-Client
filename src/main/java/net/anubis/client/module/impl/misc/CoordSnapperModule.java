@@ -24,22 +24,22 @@ import net.anubis.client.webhook.WebhookPayloadBuilder;
 import net.anubis.client.webhook.WebhookService;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1937;
-import net.minecraft.class_2338;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_265;
-import net.minecraft.class_310;
-import net.minecraft.class_3959;
-import net.minecraft.class_3965;
-import net.minecraft.class_4184;
-import net.minecraft.class_5321;
-import net.minecraft.class_638;
-import net.minecraft.class_642;
-import net.minecraft.class_746;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.world.World;
 
 @Environment(EnvType.CLIENT)
 public final class CoordSnapperModule extends ClientModule {
@@ -97,17 +97,17 @@ public final class CoordSnapperModule extends ClientModule {
     private void onPress(int pressed) {
         int bound = this.key.value();
         if (ModuleKeybinds.isBindable(bound) && pressed == bound) {
-            class_310 mc = class_310.method_1551();
-            if (mc.field_1755 == null && mc.field_1724 != null && mc.field_1687 != null) {
-                this.snap(mc, mc.field_1724, mc.field_1687);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.currentScreen == null && mc.player != null && mc.world != null) {
+                this.snap(mc, mc.player, mc.world);
             }
         }
     }
 
-    private void snap(class_310 mc, class_746 player, class_638 level) {
-        class_2338 pos;
+    private void snap(MinecraftClient mc, ClientPlayerEntity player, ClientWorld level) {
+        BlockPos pos;
         if (this.target.is("Own Position")) {
-            pos = player.method_24515();
+            pos = player.getBlockPos();
         } else {
             pos = this.raycast(mc, player, level);
             if (pos == null) {
@@ -118,38 +118,38 @@ public final class CoordSnapperModule extends ClientModule {
             }
 
             if (this.format.is("/tp Command")) {
-                pos = pos.method_10084();
+                pos = pos.up();
             }
         }
 
-        String text = this.formatCoords(pos, level.method_27983());
-        mc.field_1774.method_1455(text);
+        String text = this.formatCoords(pos, level.getRegistryKey());
+        mc.keyboard.setClipboard(text);
         if (this.confirm.get()) {
             ModuleChat.send(this, ModuleChat.body().good("Copied").text(" ").value(text));
         }
 
         if (this.webhook.get()) {
-            this.sendWebhook(mc, player, pos, level.method_27983());
+            this.sendWebhook(mc, player, pos, level.getRegistryKey());
         }
     }
 
-    private void sendWebhook(class_310 mc, class_746 player, class_2338 pos, class_5321<class_1937> dimension) {
+    private void sendWebhook(MinecraftClient mc, ClientPlayerEntity player, BlockPos pos, RegistryKey<World> dimension) {
         String url = this.webhookUrl.get().trim();
         if (url.isEmpty()) {
             ModuleChat.send(this, ModuleChat.body().text("Webhook URL is ").warn("not set"));
         } else if (!WebhookConfig.isValidUrl(url)) {
             ModuleChat.send(this, ModuleChat.body().text("Webhook URL is ").danger("invalid"));
         } else {
-            class_642 server = mc.method_1558();
-            String serverName = server != null && server.field_3752 != null ? server.field_3752 : "Singleplayer";
+            ServerInfo server = mc.getCurrentServerEntry();
+            String serverName = server != null && server.name != null ? server.name : "Singleplayer";
             String description = "**Coordinates:** `"
-                + String.format(Locale.ROOT, "%d %d %d", pos.method_10263(), pos.method_10264(), pos.method_10260())
+                + String.format(Locale.ROOT, "%d %d %d", pos.getX(), pos.getY(), pos.getZ())
                 + "`\n**Dimension:** "
                 + dimensionName(dimension)
                 + "\n**Server:** "
                 + escapeMarkdown(serverName)
                 + "\n**Player:** "
-                + escapeMarkdown(player.method_5477().getString())
+                + escapeMarkdown(player.getName().getString())
                 + "\n**Time:** <t:"
                 + System.currentTimeMillis() / 1000L
                 + ":R>";
@@ -189,45 +189,45 @@ public final class CoordSnapperModule extends ClientModule {
         return out.toString();
     }
 
-    private class_2338 raycast(class_310 mc, class_746 player, class_638 level) {
+    private BlockPos raycast(MinecraftClient mc, ClientPlayerEntity player, ClientWorld level) {
         FreecamModule freecam = ModuleRegistry.get(FreecamModule.class);
-        class_243 origin;
-        class_243 direction;
+        Vec3d origin;
+        Vec3d direction;
         if (freecam != null && freecam.isEnabled()) {
-            class_4184 camera = mc.field_1773.method_19418();
-            origin = camera.method_71156();
-            direction = class_243.method_1030(camera.method_19329(), camera.method_19330());
+            Camera camera = mc.gameRenderer.getCamera();
+            origin = camera.getCameraPos();
+            direction = Vec3d.fromPolar(camera.getPitch(), camera.getYaw());
         } else {
-            origin = player.method_5836(1.0F);
-            direction = player.method_5828(1.0F);
+            origin = player.getCameraPosVec(1.0F);
+            direction = player.getRotationVec(1.0F);
         }
 
-        class_243 end = origin.method_1019(direction.method_1021(this.range.get()));
-        class_242 fluids = this.stopAtFluids.get() ? class_242.field_1347 : class_242.field_1348;
-        class_3959 context = new class_3959(origin, end, class_3960.field_17559, fluids, player);
-        class_2338 viewBlock = class_2338.method_49638(origin);
+        Vec3d end = origin.add(direction.multiply(this.range.get()));
+        FluidHandling fluids = this.stopAtFluids.get() ? FluidHandling.ANY : FluidHandling.NONE;
+        RaycastContext context = new RaycastContext(origin, end, ShapeType.OUTLINE, fluids, player);
+        BlockPos viewBlock = BlockPos.ofFloored(origin);
         if (startsInside(context, level, viewBlock, origin)) {
-            Optional<class_243> exit = new class_238(viewBlock).method_992(end, origin);
+            Optional<Vec3d> exit = new Box(viewBlock).raycast(end, origin);
             if (exit.isEmpty()) {
                 return null;
             }
 
-            class_243 start = exit.get().method_1019(direction.method_1021(0.001));
-            context = new class_3959(start, end, class_3960.field_17559, fluids, player);
+            Vec3d start = exit.get().add(direction.multiply(0.001));
+            context = new RaycastContext(start, end, ShapeType.OUTLINE, fluids, player);
         }
 
-        class_3965 hit = level.method_17742(context);
-        return hit.method_17783() == class_240.field_1332 ? hit.method_17777() : null;
+        BlockHitResult hit = level.raycast(context);
+        return hit.getType() == Type.BLOCK ? hit.getBlockPos() : null;
     }
 
-    private static boolean startsInside(class_3959 context, class_638 level, class_2338 pos, class_243 point) {
-        return contains(context.method_17748(level.method_8320(pos), level, pos), pos, point)
-            || contains(context.method_17749(level.method_8316(pos), level, pos), pos, point);
+    private static boolean startsInside(RaycastContext context, ClientWorld level, BlockPos pos, Vec3d point) {
+        return contains(context.getBlockShape(level.getBlockState(pos), level, pos), pos, point)
+            || contains(context.getFluidShape(level.getFluidState(pos), level, pos), pos, point);
     }
 
-    private static boolean contains(class_265 shape, class_2338 pos, class_243 point) {
-        for (class_238 box : shape.method_1090()) {
-            if (box.method_996(pos).method_1006(point)) {
+    private static boolean contains(VoxelShape shape, BlockPos pos, Vec3d point) {
+        for (Box box : shape.getBoundingBoxes()) {
+            if (box.offset(pos).contains(point)) {
                 return true;
             }
         }
@@ -235,33 +235,33 @@ public final class CoordSnapperModule extends ClientModule {
         return false;
     }
 
-    private String formatCoords(class_2338 pos, class_5321<class_1937> dimension) {
-        int x = pos.method_10263();
-        int y = pos.method_10264();
-        int z = pos.method_10260();
+    private String formatCoords(BlockPos pos, RegistryKey<World> dimension) {
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
         boolean withDimension = this.includeDimension.get();
-        String var7 = this.format.get();
+        String str = this.format.get();
 
-        return switch (var7) {
+        return switch (str) {
             case "/tp Command" -> withDimension
-                ? String.format(Locale.ROOT, "/execute in %s run tp @s %d %d %d", dimension.method_29177(), x, y, z)
+                ? String.format(Locale.ROOT, "/execute in %s run tp @s %d %d %d", dimension.getValue(), x, y, z)
                 : String.format(Locale.ROOT, "/tp %d %d %d", x, y, z);
             case "X, Y, Z" -> String.format(Locale.ROOT, "%d, %d, %d", x, y, z) + dimensionSuffix(dimension, withDimension);
             default -> String.format(Locale.ROOT, "%d %d %d", x, y, z) + dimensionSuffix(dimension, withDimension);
         };
     }
 
-    private static String dimensionSuffix(class_5321<class_1937> dimension, boolean enabled) {
+    private static String dimensionSuffix(RegistryKey<World> dimension, boolean enabled) {
         return enabled ? " (" + dimensionName(dimension) + ")" : "";
     }
 
-    private static String dimensionName(class_5321<class_1937> dimension) {
-        if (class_1937.field_25179.equals(dimension)) {
+    private static String dimensionName(RegistryKey<World> dimension) {
+        if (World.OVERWORLD.equals(dimension)) {
             return "Overworld";
-        } else if (class_1937.field_25180.equals(dimension)) {
+        } else if (World.NETHER.equals(dimension)) {
             return "Nether";
         } else {
-            return class_1937.field_25181.equals(dimension) ? "End" : dimension.method_29177().toString();
+            return World.END.equals(dimension) ? "End" : dimension.getValue().toString();
         }
     }
 

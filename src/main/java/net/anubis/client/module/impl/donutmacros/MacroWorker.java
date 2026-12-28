@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 final class MacroWorker {
@@ -27,10 +27,10 @@ final class MacroWorker {
         Thread worker = new Thread(() -> {
             try {
                 body.run();
-            } catch (MacroWorker.Cancelled var18) {
-            } catch (Throwable var19) {
+            } catch (MacroWorker.Cancelled ignored) {
+            } catch (Throwable e) {
                 if (this.thread == Thread.currentThread()) {
-                    crashed.accept(var19);
+                    crashed.accept(e);
                 }
             } finally {
                 synchronized (this) {
@@ -68,7 +68,7 @@ final class MacroWorker {
 
         try {
             Thread.sleep(Math.max(0L, ms));
-        } catch (InterruptedException var4) {
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
             throw new MacroWorker.Cancelled();
         }
@@ -82,15 +82,15 @@ final class MacroWorker {
 
     <T> T call(Supplier<T> task) {
         this.check();
-        CompletableFuture<T> future = class_310.method_1551().method_5385(task);
+        CompletableFuture<T> future = MinecraftClient.getInstance().submit(task);
 
         try {
             return future.get(10L, TimeUnit.SECONDS);
-        } catch (InterruptedException var6) {
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
             throw new MacroWorker.Cancelled();
-        } catch (ExecutionException var7) {
-            Throwable cause = var7.getCause();
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
             if (cause instanceof RuntimeException runtime) {
                 throw runtime;
             } else if (cause instanceof Error error) {
@@ -98,7 +98,7 @@ final class MacroWorker {
             } else {
                 throw new IllegalStateException(cause);
             }
-        } catch (TimeoutException var8) {
+        } catch (TimeoutException ignored) {
             future.cancel(false);
             throw new IllegalStateException("The game did not respond");
         }

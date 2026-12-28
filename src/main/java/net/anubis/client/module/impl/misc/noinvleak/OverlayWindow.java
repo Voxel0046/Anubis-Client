@@ -180,6 +180,6 @@ final class OverlayWindow {
     private interface Affinity extends StdCallLibrary {
         OverlayWindow.Affinity INSTANCE = (OverlayWindow.Affinity)Native.load("user32", OverlayWindow.Affinity.class, W32APIOptions.DEFAULT_OPTIONS);
 
-        boolean SetWindowDisplayAffinity(HWND var1, int var2);
+        boolean SetWindowDisplayAffinity(HWND hwnd2, int val);
     }
 }

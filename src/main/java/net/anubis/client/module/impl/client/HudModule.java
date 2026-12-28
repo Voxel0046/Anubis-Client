@@ -133,9 +133,9 @@ public final class HudModule extends ClientModule {
     }
 
     public HudModule.ArmorWear armorWear() {
-        String var1 = this.armorWear.get();
+        String str = this.armorWear.get();
 
-        return switch (var1) {
+        return switch (str) {
             case "Percent" -> HudModule.ArmorWear.PERCENT;
             case "Gauge + Percent" -> HudModule.ArmorWear.BOTH;
             default -> HudModule.ArmorWear.GAUGE;
@@ -143,9 +143,9 @@ public final class HudModule extends ClientModule {
     }
 
     public HudModule.ToastStyle toastStyle() {
-        String var1 = this.toastStyle.get();
+        String str = this.toastStyle.get();
 
-        return switch (var1) {
+        return switch (str) {
             case "Card" -> HudModule.ToastStyle.CARD;
             case "Chip" -> HudModule.ToastStyle.CHIP;
             default -> HudModule.ToastStyle.BAR;

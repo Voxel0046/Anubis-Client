@@ -454,6 +454,6 @@ public final class AnubisWidgets {
     @FunctionalInterface
     @Environment(EnvType.CLIENT)
     public interface Snap {
-        float apply(float var1);
+        float apply(float f);
     }
 }

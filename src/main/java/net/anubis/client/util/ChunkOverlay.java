@@ -12,12 +12,12 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12175;
-import net.minecraft.class_12177;
-import net.minecraft.class_12180;
-import net.minecraft.class_1923;
-import net.minecraft.class_243;
-import net.minecraft.class_9848;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ColorHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.Gizmo;
+import net.minecraft.world.debug.gizmo.GizmoDrawer;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 
 @Environment(EnvType.CLIENT)
 public final class ChunkOverlay {
@@ -63,7 +63,7 @@ public final class ChunkOverlay {
         if (this.shown.isEmpty()) {
             this.mobileTiles.clear();
         } else {
-            int edge = class_9848.method_61330(Math.min(255, class_9848.method_61320(fill) * 3 / 2), class_9848.method_61321(fill, 0.77F));
+            int edge = ColorHelper.withAlpha(Math.min(255, ColorHelper.getAlpha(fill) * 3 / 2), ColorHelper.scaleRgb(fill, 0.77F));
             FoglessLines lines = FoglessLines.forFrame(partialTick);
             this.done.clear();
             LongIterator keys = this.shown.keySet().iterator();
@@ -142,14 +142,14 @@ public final class ChunkOverlay {
         while (!this.queue.isEmpty()) {
             long key = this.queue.dequeueLong();
             this.group.add(key);
-            int cx = class_1923.method_8325(key);
-            int cz = class_1923.method_8332(key);
+            int cx = ChunkPos.getPackedX(key);
+            int cz = ChunkPos.getPackedZ(key);
             sumX += (cx << 4) + 8.0;
             sumZ += (cz << 4) + 8.0;
-            this.visit(chunks, class_1923.method_8331(cx, cz - 1), progress, present);
-            this.visit(chunks, class_1923.method_8331(cx, cz + 1), progress, present);
-            this.visit(chunks, class_1923.method_8331(cx - 1, cz), progress, present);
-            this.visit(chunks, class_1923.method_8331(cx + 1, cz), progress, present);
+            this.visit(chunks, ChunkPos.toLong(cx, cz - 1), progress, present);
+            this.visit(chunks, ChunkPos.toLong(cx, cz + 1), progress, present);
+            this.visit(chunks, ChunkPos.toLong(cx - 1, cz), progress, present);
+            this.visit(chunks, ChunkPos.toLong(cx + 1, cz), progress, present);
         }
 
         float size = easeOut(progress);
@@ -161,16 +161,16 @@ public final class ChunkOverlay {
 
             for (int i = 0; i < this.group.size(); i++) {
                 long key = this.group.getLong(i);
-                int cx = class_1923.method_8325(key);
-                int cz = class_1923.method_8332(key);
+                int cx = ChunkPos.getPackedX(key);
+                int cz = ChunkPos.getPackedZ(key);
                 double x0 = mx + ((cx << 4) - mx) * size;
                 double z0 = mz + ((cz << 4) - mz) * size;
                 double x1 = x0 + 16.0 * size;
                 double z1 = z0 + 16.0 * size;
-                boolean north = !this.joined(chunks, class_1923.method_8331(cx, cz - 1), progress, present);
-                boolean south = !this.joined(chunks, class_1923.method_8331(cx, cz + 1), progress, present);
-                boolean west = !this.joined(chunks, class_1923.method_8331(cx - 1, cz), progress, present);
-                boolean east = !this.joined(chunks, class_1923.method_8331(cx + 1, cz), progress, present);
+                boolean north = !this.joined(chunks, ChunkPos.toLong(cx, cz - 1), progress, present);
+                boolean south = !this.joined(chunks, ChunkPos.toLong(cx, cz + 1), progress, present);
+                boolean west = !this.joined(chunks, ChunkPos.toLong(cx - 1, cz), progress, present);
+                boolean east = !this.joined(chunks, ChunkPos.toLong(cx + 1, cz), progress, present);
                 if (MobilePerformance.active() && size >= 1.0F) {
                     int mask = (north ? 1 : 0) | (south ? 2 : 0) | (west ? 4 : 0) | (east ? 8 : 0);
                     ChunkTileGeometry geometry = this.mobileTiles.get(key, x0, z0, x1, z1, 2.0 * size, mask);
@@ -179,7 +179,7 @@ public final class ChunkOverlay {
                         lines.line(geometry.curves[edgeIndex], geometry.curves[edgeIndex + 1], groupEdge, 1.5F);
                     }
 
-                    class_12180.method_75553(new ChunkOverlay.Plane(geometry.outline, groupFill)).method_75533();
+                    GizmoDrawing.collect(new ChunkOverlay.Plane(geometry.outline, groupFill)).ignoreOcclusion();
 
                     for (int edgeIndex = 0; edgeIndex < geometry.edges.length; edgeIndex += 2) {
                         lines.line(geometry.edges[edgeIndex], geometry.edges[edgeIndex + 1], groupEdge, 1.5F);
@@ -219,12 +219,12 @@ public final class ChunkOverlay {
         double ne = north && east ? radius : 0.0;
         double se = south && east ? radius : 0.0;
         double sw = south && west ? radius : 0.0;
-        List<class_243> outline = new ArrayList<>(20);
+        List<Vec3d> outline = new ArrayList<>(20);
         corner(outline, lines, x0 + nw, z0 + nw, nw, 180.0, edge);
         corner(outline, lines, x1 - ne, z0 + ne, ne, 270.0, edge);
         corner(outline, lines, x1 - se, z1 - se, se, 0.0, edge);
         corner(outline, lines, x0 + sw, z1 - sw, sw, 90.0, edge);
-        class_12180.method_75553(new ChunkOverlay.Plane(outline.toArray(new class_243[0]), fill)).method_75533();
+        GizmoDrawing.collect(new ChunkOverlay.Plane(outline.toArray(new Vec3d[0]), fill)).ignoreOcclusion();
         if (north) {
             edge(lines, x0 + nw, z0, x1 - ne, z0, edge);
         }
@@ -242,15 +242,15 @@ public final class ChunkOverlay {
         }
     }
 
-    private static void corner(List<class_243> outline, FoglessLines lines, double cx, double cz, double radius, double startDegrees, int edge) {
+    private static void corner(List<Vec3d> outline, FoglessLines lines, double cx, double cz, double radius, double startDegrees, int edge) {
         if (radius <= 0.0) {
-            outline.add(new class_243(cx, 63.0, cz));
+            outline.add(new Vec3d(cx, 63.0, cz));
         } else {
-            class_243 previous = null;
+            Vec3d previous = null;
 
             for (int i = 0; i <= 4; i++) {
                 double angle = Math.toRadians(startDegrees + 90.0 * i / 4.0);
-                class_243 point = new class_243(cx + Math.cos(angle) * radius, 63.0, cz + Math.sin(angle) * radius);
+                Vec3d point = new Vec3d(cx + Math.cos(angle) * radius, 63.0, cz + Math.sin(angle) * radius);
                 outline.add(point);
                 if (previous != null) {
                     lines.line(previous, point, edge, 1.5F);
@@ -267,17 +267,17 @@ public final class ChunkOverlay {
     }
 
     private static int fade(int color, float amount) {
-        return class_9848.method_61330(Math.round(class_9848.method_61320(color) * amount), color);
+        return ColorHelper.withAlpha(Math.round(ColorHelper.getAlpha(color) * amount), color);
     }
 
     private static void edge(FoglessLines lines, double ax, double az, double bx, double bz, int color) {
-        lines.line(new class_243(ax, 63.0, az), new class_243(bx, 63.0, bz), color, 1.5F);
+        lines.line(new Vec3d(ax, 63.0, az), new Vec3d(bx, 63.0, bz), color, 1.5F);
     }
 
     @Environment(EnvType.CLIENT)
-    private record Plane(class_243[] outline, int color) implements class_12175 {
-        public void method_75531(class_12177 primitives, float alpha) {
-            primitives.method_75478(this.outline, ChunkOverlay.fade(this.color, alpha));
+    private record Plane(Vec3d[] outline, int color) implements Gizmo {
+        public void draw(GizmoDrawer primitives, float alpha) {
+            primitives.addPolygon(this.outline, ChunkOverlay.fade(this.color, alpha));
         }
     }
 }

@@ -41,7 +41,7 @@ final class HudEmblem {
             int width = Math.max(1, Math.round((float)inkW * height / inkH));
             ByteBuffer rgba = MemoryUtil.memAlloc(width * height * 4);
 
-            ThemeImages.Texture var9;
+            ThemeImages.Texture texture;
             try {
                 for (int y = 0; y < height; y++) {
                     for (int x = 0; x < width; x++) {
@@ -58,12 +58,12 @@ final class HudEmblem {
 
                 sized = ThemeImages.fromPixels(rgba, width, height, false);
                 sizedHeight = height;
-                var9 = sized;
+                texture = sized;
             } finally {
                 MemoryUtil.memFree(rgba);
             }
 
-            return var9;
+            return texture;
         }
     }
 
@@ -91,79 +91,41 @@ final class HudEmblem {
 
     private static boolean load() {
         byte[] bytes;
-        try {
-            label189: {
-                boolean pixels;
-                try (InputStream in = HudEmblem.class.getResourceAsStream("/assets/anubis/textures/gui/hud_emblem.png")) {
-                    if (in != null) {
-                        bytes = in.readAllBytes();
-                        break label189;
-                    }
-
-                    LOGGER.warn("[Anubis] Missing texture {}", "/assets/anubis/textures/gui/hud_emblem.png");
-                    pixels = false;
-                }
-
-                return pixels;
+        try (InputStream in = HudEmblem.class.getResourceAsStream("/assets/anubis/textures/gui/hud_emblem.png")) {
+            if (in == null) {
+                LOGGER.warn("[Anubis] Missing texture {}", "/assets/anubis/textures/gui/hud_emblem.png");
+                return false;
             }
-        } catch (IOException var20) {
-            LOGGER.warn("[Anubis] Failed to read {}", "/assets/anubis/textures/gui/hud_emblem.png", var20);
+
+            bytes = in.readAllBytes();
+        } catch (IOException e) {
+            LOGGER.warn("[Anubis] Failed to read {}", "/assets/anubis/textures/gui/hud_emblem.png", e);
             return false;
         }
 
         ByteBuffer file = MemoryUtil.memAlloc(bytes.length);
         ByteBuffer pixels = null;
 
-        try {
-            MemoryStack stack = MemoryStack.stackPush();
-
-            boolean var24;
-            label206: {
-                try {
-                    file.put(bytes).flip();
-                    IntBuffer w = stack.mallocInt(1);
-                    IntBuffer h = stack.mallocInt(1);
-                    IntBuffer channels = stack.mallocInt(1);
-                    pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
-                    if (pixels == null) {
-                        LOGGER.warn("[Anubis] Can't decode {}: {}", "/assets/anubis/textures/gui/hud_emblem.png", STBImage.stbi_failure_reason());
-                        var24 = false;
-                        break label206;
-                    }
-
-                    inkW = w.get(0);
-                    inkH = h.get(0);
-                    ink = new float[inkW * inkH];
-
-                    for (int i = 0; i < ink.length; i++) {
-                        ink[i] = (pixels.get(i * 4 + 3) & 255) / 255.0F;
-                    }
-
-                    var24 = true;
-                } catch (Throwable var17) {
-                    if (stack != null) {
-                        try {
-                            stack.close();
-                        } catch (Throwable var15) {
-                            var17.addSuppressed(var15);
-                        }
-                    }
-
-                    throw var17;
-                }
-
-                if (stack != null) {
-                    stack.close();
-                }
-
-                return var24;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            file.put(bytes).flip();
+            IntBuffer w = stack.mallocInt(1);
+            IntBuffer h = stack.mallocInt(1);
+            IntBuffer channels = stack.mallocInt(1);
+            pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
+            if (pixels == null) {
+                LOGGER.warn("[Anubis] Can't decode {}: {}", "/assets/anubis/textures/gui/hud_emblem.png", STBImage.stbi_failure_reason());
+                return false;
             }
 
-            if (stack != null) {
-                stack.close();
+            inkW = w.get(0);
+            inkH = h.get(0);
+            ink = new float[inkW * inkH];
+
+            for (int i = 0; i < ink.length; i++) {
+                ink[i] = (pixels.get(i * 4 + 3) & 255) / 255.0F;
             }
 
-            return var24;
+            return true;
         } finally {
             if (pixels != null) {
                 STBImage.stbi_image_free(pixels);

@@ -26,24 +26,24 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.util.MobilePerformance;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10017;
-import net.minecraft.class_10055;
-import net.minecraft.class_1297;
-import net.minecraft.class_1309;
-import net.minecraft.class_156;
-import net.minecraft.class_1657;
-import net.minecraft.class_310;
-import net.minecraft.class_3887;
-import net.minecraft.class_4507;
-import net.minecraft.class_638;
-import net.minecraft.class_746;
-import net.minecraft.class_970;
-import net.minecraft.class_972;
-import net.minecraft.class_976;
-import net.minecraft.class_978;
-import net.minecraft.class_979;
-import net.minecraft.class_983;
-import net.minecraft.class_989;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
+import net.minecraft.client.render.entity.feature.CapeFeatureRenderer;
+import net.minecraft.client.render.entity.feature.Deadmau5FeatureRenderer;
+import net.minecraft.client.render.entity.feature.ElytraFeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.HeadFeatureRenderer;
+import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
+import net.minecraft.client.render.entity.feature.ShoulderParrotFeatureRenderer;
+import net.minecraft.client.render.entity.feature.StuckObjectsFeatureRenderer;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
 public final class CharacterModule extends ClientModule {
@@ -59,7 +59,7 @@ public final class CharacterModule extends ClientModule {
     private final Int2BooleanOpenHashMap friendCache = new Int2BooleanOpenHashMap();
     private long friendsCheckedAt;
     private int scanTicks;
-    private WeakReference<class_638> level = new WeakReference<>(null);
+    private WeakReference<ClientWorld> level = new WeakReference<>(null);
 
     public CharacterModule() {
         super("character-3d", "3D Character", "Replaces your player model with a 3D character.", ModuleCategory.VISUALS);
@@ -85,13 +85,13 @@ public final class CharacterModule extends ClientModule {
 
         try {
             Files.createDirectories(dir);
-        } catch (IOException var3) {
+        } catch (IOException ignored) {
             ModuleChat.send(this, ModuleChat.body().danger("Couldn't create ").text(dir.toString()));
             return;
         }
 
         this.refreshCharacters();
-        class_156.method_668().method_60932(dir);
+        Util.getOperatingSystem().open(dir);
     }
 
     private void prepare() {
@@ -137,30 +137,30 @@ public final class CharacterModule extends ClientModule {
     private void reset() {
         this.friendCache.clear();
         CharacterMotion.clear();
-        this.level = new WeakReference<>(class_310.method_1551().field_1687);
+        this.level = new WeakReference<>(MinecraftClient.getInstance().world);
     }
 
     private void watchLevel() {
-        class_638 current = class_310.method_1551().field_1687;
+        ClientWorld current = MinecraftClient.getInstance().world;
         if (this.level.get() != current) {
             this.reset();
             CharacterCache.releaseTextures();
         }
     }
 
-    public static void extract(class_1297 entity, class_10055 state) {
+    public static void extract(Entity entity, PlayerEntityRenderState state) {
         CharacterModule module = active;
         WornCharacter worn = module == null ? null : module.resolve(state);
         CharacterHolder holder = (CharacterHolder)state;
         holder.anubis$setCharacter(worn);
         if (worn != null) {
-            class_1297 vehicle = entity.method_5854();
-            holder.anubis$setSeat(vehicle == null ? 0.0F : (vehicle instanceof class_1309 ? 1.35F : 0.3F));
-            if (state.field_53338 != null) {
+            Entity vehicle = entity.getVehicle();
+            holder.anubis$setSeat(vehicle == null ? 0.0F : (vehicle instanceof LivingEntity ? 1.35F : 0.3F));
+            if (state.nameLabelPos != null) {
                 CharacterModel model = worn.model;
                 float over = model.maxY * model.scale - 32.0F;
                 if (over > 0.0F) {
-                    state.field_53338 = state.field_53338.method_1031(0.0, over * 0.05859375F * state.field_53453, 0.0);
+                    state.nameLabelPos = state.nameLabelPos.add(0.0, over * 0.05859375F * state.baseScale, 0.0);
                 }
             }
         }
@@ -198,30 +198,30 @@ public final class CharacterModule extends ClientModule {
         }
     }
 
-    static WornCharacter worn(class_10017 state) {
+    static WornCharacter worn(EntityRenderState state) {
         return state instanceof CharacterHolder holder ? holder.anubis$character() : null;
     }
 
-    static float seat(class_10017 state) {
+    static float seat(EntityRenderState state) {
         return state instanceof CharacterHolder holder ? holder.anubis$seat() : 0.0F;
     }
 
-    public static boolean hidesModel(class_10017 state) {
+    public static boolean hidesModel(EntityRenderState state) {
         return worn(state) != null;
     }
 
-    public static boolean hidesLayer(class_3887<?, ?> layer, class_10017 state) {
+    public static boolean hidesLayer(FeatureRenderer<?, ?> layer, EntityRenderState state) {
         return worn(state) == null
             ? false
-            : layer instanceof class_970
-                || layer instanceof class_972
-                || layer instanceof class_979
-                || layer instanceof class_4507
-                || layer instanceof class_976
-                || layer instanceof class_983
-                || layer instanceof class_978
+            : layer instanceof ArmorFeatureRenderer
+                || layer instanceof CapeFeatureRenderer
+                || layer instanceof ElytraFeatureRenderer
+                || layer instanceof StuckObjectsFeatureRenderer
+                || layer instanceof HeadFeatureRenderer
+                || layer instanceof ShoulderParrotFeatureRenderer
+                || layer instanceof Deadmau5FeatureRenderer
                 || layer instanceof PharaohHeaddressLayer
-                || layer instanceof class_989 && !showsHeldItems();
+                || layer instanceof HeldItemFeatureRenderer && !showsHeldItems();
     }
 
     private static boolean showsHeldItems() {
@@ -234,8 +234,8 @@ public final class CharacterModule extends ClientModule {
         if (module == null) {
             return null;
         } else {
-            class_746 self = class_310.method_1551().field_1724;
-            if (self != null && !self.method_7325()) {
+            ClientPlayerEntity self = MinecraftClient.getInstance().player;
+            if (self != null && !self.isSpectator()) {
                 WornCharacter worn = CharacterCache.ready(CharacterCatalog.byName(module.character.get()), module.effectiveDetail());
                 return worn != null && worn.model.firstPersonArms ? worn : null;
             } else {
@@ -244,29 +244,29 @@ public final class CharacterModule extends ClientModule {
         }
     }
 
-    private WornCharacter resolve(class_10055 state) {
-        if (state.field_53542) {
+    private WornCharacter resolve(PlayerEntityRenderState state) {
+        if (state.spectator) {
             return null;
         } else {
-            class_310 mc = class_310.method_1551();
+            MinecraftClient mc = MinecraftClient.getInstance();
             return !this.wears(mc, state) ? null : CharacterCache.ready(CharacterCatalog.byName(this.character.get()), this.effectiveDetail());
         }
     }
 
-    private boolean wears(class_310 mc, class_10055 state) {
-        class_746 self = mc.field_1724;
-        if (self != null && mc.field_1687 != null) {
-            if (state.field_53528 != self.method_5628()) {
-                return this.friends.get() && this.isFriend(mc, state.field_53528);
+    private boolean wears(MinecraftClient mc, PlayerEntityRenderState state) {
+        ClientPlayerEntity self = mc.player;
+        if (self != null && mc.world != null) {
+            if (state.id != self.getId()) {
+                return this.friends.get() && this.isFriend(mc, state.id);
             } else {
-                return FreecamModule.active == null && mc.field_1690.method_31044().method_31034() ? mc.field_1755 != null && !self.method_6113() : true;
+                return FreecamModule.active == null && mc.options.getPerspective().isFirstPerson() ? mc.currentScreen != null && !self.isSleeping() : true;
             }
         } else {
             return false;
         }
     }
 
-    private boolean isFriend(class_310 mc, int id) {
+    private boolean isFriend(MinecraftClient mc, int id) {
         long now = System.nanoTime();
         if (now - this.friendsCheckedAt > 1000000000L) {
             this.friendCache.clear();
@@ -276,7 +276,7 @@ public final class CharacterModule extends ClientModule {
         if (this.friendCache.containsKey(id)) {
             return this.friendCache.get(id);
         } else {
-            boolean friend = mc.field_1687.method_8469(id) instanceof class_1657 player && FriendStore.getInstance().isFriend(player.method_7334().name());
+            boolean friend = mc.world.getEntityById(id) instanceof PlayerEntity player && FriendStore.getInstance().isFriend(player.getGameProfile().name());
             this.friendCache.put(id, friend);
             return friend;
         }

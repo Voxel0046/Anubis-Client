@@ -122,8 +122,8 @@ public final class FriendStore {
                             return;
                         }
                     }
-                } catch (RuntimeException | IOException var10) {
-                    LOGGER.warn("[Anubis] Failed to load friend list; preserving the file", var10);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load friend list; preserving the file", e);
                     this.friends.clear();
                     this.readOnly = true;
                 }
@@ -154,11 +154,11 @@ public final class FriendStore {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var9) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var11) {
-                LOGGER.warn("[Anubis] Failed to save friend list", var11);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save friend list", e);
             }
         }
     }

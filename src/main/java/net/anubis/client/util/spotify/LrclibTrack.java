@@ -113,7 +113,7 @@ public record LrclibTrack(
         if (object.get(name) instanceof JsonPrimitive primitive && primitive.isNumber()) {
             try {
                 return primitive.getAsLong();
-            } catch (NumberFormatException var7) {
+            } catch (NumberFormatException ignored) {
                 return fallback;
             }
         } else {

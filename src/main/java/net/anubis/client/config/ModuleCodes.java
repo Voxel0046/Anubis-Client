@@ -47,7 +47,7 @@ public final class ModuleCodes {
             if (root.has("format") && root.get("format").isJsonPrimitive()) {
                 try {
                     format = root.get("format").getAsInt();
-                } catch (RuntimeException var10) {
+                } catch (RuntimeException ignored) {
                 }
             }
 
@@ -77,7 +77,7 @@ public final class ModuleCodes {
                     if (root.has("settingsVersion") && root.get("settingsVersion").isJsonPrimitive()) {
                         try {
                             saved = root.get("settingsVersion").getAsInt();
-                        } catch (RuntimeException var9) {
+                        } catch (RuntimeException ignored) {
                         }
                     }
 

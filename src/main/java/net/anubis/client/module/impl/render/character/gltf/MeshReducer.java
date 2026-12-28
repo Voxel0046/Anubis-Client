@@ -194,11 +194,11 @@ final class MeshReducer {
         }
 
         Arrays.sort(order, (a, b) -> Integer.compare(targets[b], targets[a]));
-        Integer[] var15 = order;
-        int var6 = order.length;
+        Integer[] integerArray = order;
+        int val = order.length;
 
-        for (int var7 = 0; var7 < var6; var7++) {
-            int i = var15[var7];
+        for (int val2 = 0; val2 < val; val2++) {
+            int i = integerArray[val2];
 
             while (this.live > targets[i] && !heap.isEmpty()) {
                 MeshReducer.Move m = heap.poll();

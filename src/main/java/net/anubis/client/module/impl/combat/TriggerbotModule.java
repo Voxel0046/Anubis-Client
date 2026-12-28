@@ -15,17 +15,17 @@ import net.anubis.client.util.pvp.Rotation;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12125;
-import net.minecraft.class_12392;
-import net.minecraft.class_1297;
-import net.minecraft.class_1309;
-import net.minecraft.class_1657;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_3966;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.AttackRangeComponent;
+import net.minecraft.component.type.PiercingWeaponComponent;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class TriggerbotModule extends ClientModule {
@@ -80,26 +80,26 @@ public final class TriggerbotModule extends ClientModule {
     )
     public void onTick(TickEvent event) {
         this.ticks++;
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         if (!MeleeAttacks.canAct(mc)) {
             this.trackedId = -1;
         } else {
             this.trackCharge(player);
-            class_3966 hit = MeleeAttacks.crosshairHit(mc);
-            if (hit != null && hit.method_17782() instanceof class_1309 target && this.isTarget(player, target)) {
-                if (target.method_5628() != this.trackedId) {
-                    this.trackedId = target.method_5628();
+            EntityHitResult hit = MeleeAttacks.crosshairHit(mc);
+            if (hit != null && hit.getEntity() instanceof LivingEntity target && this.isTarget(player, target)) {
+                if (target.getId() != this.trackedId) {
+                    this.trackedId = target.getId();
                     this.reactionDoneTick = this.ticks + this.reaction.getInt() + MeleeAttacks.spread(2);
                 }
 
                 this.seenTick = this.ticks;
                 if (this.ticks >= this.reactionDoneTick && this.chargedTick >= 0 && this.ticks - this.chargedTick >= this.chargePause) {
-                    if (!this.holdAttack.get() || mc.field_1690.field_1886.method_1434()) {
-                        if (!this.weaponsOnly.get() || MeleeAttacks.isMeleeWeapon(player.method_6047())) {
+                    if (!this.holdAttack.get() || mc.options.attackKey.isPressed()) {
+                        if (!this.weaponsOnly.get() || MeleeAttacks.isMeleeWeapon(player.getMainHandStack())) {
                             if (!CombatMacroLock.heldByOther(this) && !MeleeAttacks.wastedOnShield(player, target)) {
                                 if (net.anubis.client.util.AccessHelper.attackCooldown(mc) <= 0 && !MeleeAttacks.clickPending(mc) && !MeleeAttacks.rightClickComing(mc) && !ServerRotation.pending()) {
-                                    boolean stabbing = player.method_6047().method_57826(class_9334.field_63631);
+                                    boolean stabbing = player.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON);
                                     if (stabbing || this.critsAllow(mc, player, target)) {
                                         if (stabbing) {
                                             hit = this.stabHit(player, target);
@@ -126,7 +126,7 @@ public final class TriggerbotModule extends ClientModule {
         }
     }
 
-    private void trackCharge(class_746 player) {
+    private void trackCharge(ClientPlayerEntity player) {
         if (MeleeAttacks.charge(player) < 1.0F) {
             this.chargedTick = -1;
         } else if (this.chargedTick < 0) {
@@ -135,51 +135,51 @@ public final class TriggerbotModule extends ClientModule {
         }
     }
 
-    private class_3966 stabHit(class_746 player, class_1309 target) {
+    private EntityHitResult stabHit(ClientPlayerEntity player, LivingEntity target) {
         Rotation sent = ServerRotation.sent();
         if (sent == null) {
             return null;
         } else {
-            class_12392 range = player.method_76693();
-            class_243 look = class_243.method_1030(sent.pitch(), sent.yaw());
-            class_243 eye = player.method_33571();
-            class_243 start = eye.method_1019(look.method_1021(range.method_76732(player)));
-            class_243 end = eye.method_1019(look.method_1021(range.method_76739(player) + Math.max(0.0, player.method_60478().method_1026(look))));
-            float margin = range.comp_5262();
-            class_243 at = (class_243)target.method_5829().method_1014(margin).method_992(eye, end).orElse(null);
+            AttackRangeComponent range = player.getAttackRange();
+            Vec3d look = Vec3d.fromPolar(sent.pitch(), sent.yaw());
+            Vec3d eye = player.getEyePos();
+            Vec3d start = eye.add(look.multiply(range.getEffectiveMinRange(player)));
+            Vec3d end = eye.add(look.multiply(range.getEffectiveMaxRange(player) + Math.max(0.0, player.getMovement().dotProduct(look))));
+            float margin = range.hitboxMargin();
+            Vec3d at = (Vec3d)target.getBoundingBox().expand(margin).raycast(eye, end).orElse(null);
             if (at != null && MeleeAttacks.lineIsClear(player, eye, at)) {
-                for (class_1297 entity : player.method_73183().method_8335(player, new class_238(start, end).method_1014(1.0))) {
-                    if (entity != target && entity instanceof class_1309 other && class_12125.method_75244(player, entity) && !this.isTarget(player, other)) {
-                        class_238 box = entity.method_5829().method_1014(margin);
-                        if (box.method_1006(start) || box.method_992(start, end).isPresent()) {
+                for (Entity entity : player.getEntityWorld().getOtherEntities(player, new Box(start, end).expand(1.0))) {
+                    if (entity != target && entity instanceof LivingEntity other && PiercingWeaponComponent.canHit(player, entity) && !this.isTarget(player, other)) {
+                        Box box = entity.getBoundingBox().expand(margin);
+                        if (box.contains(start) || box.raycast(start, end).isPresent()) {
                             return null;
                         }
                     }
                 }
 
-                return new class_3966(target, at);
+                return new EntityHitResult(target, at);
             } else {
                 return null;
             }
         }
     }
 
-    private boolean isTarget(class_746 self, class_1309 entity) {
+    private boolean isTarget(ClientPlayerEntity self, LivingEntity entity) {
         if (!MeleeAttacks.isEnemy(self, entity)) {
             return false;
-        } else if (entity.method_5767() && !this.invisible.get()) {
+        } else if (entity.isInvisible() && !this.invisible.get()) {
             return false;
         } else {
-            return entity instanceof class_1657 ? this.players.get() : this.hostiles.get() && MeleeAttacks.isHostile(entity);
+            return entity instanceof PlayerEntity ? this.players.get() : this.hostiles.get() && MeleeAttacks.isHostile(entity);
         }
     }
 
-    private boolean critsAllow(class_310 mc, class_746 player, class_1309 target) {
-        String var4 = this.crits.get();
+    private boolean critsAllow(MinecraftClient mc, ClientPlayerEntity player, LivingEntity target) {
+        String str = this.crits.get();
 
-        return switch (var4) {
+        return switch (str) {
             case "Only" -> {
-                if (MeleeAttacks.airborne(player) && player.method_5624() && player.field_6017 > 0.0) {
+                if (MeleeAttacks.airborne(player) && player.isSprinting() && player.fallDistance > 0.0) {
                     InputControl.dropSprint();
                 }
 
@@ -189,7 +189,7 @@ public final class TriggerbotModule extends ClientModule {
                 if (MeleeAttacks.wouldCrit(player, target)) {
                     yield true;
                 } else {
-                    boolean jumping = player.method_24828() && mc.field_1690.field_1903.method_1434() && !player.method_5624();
+                    boolean jumping = player.isOnGround() && mc.options.jumpKey.isPressed() && !player.isSprinting();
                     if (!MeleeAttacks.critStance(player, target) && !jumping) {
                         yield true;
                     } else {

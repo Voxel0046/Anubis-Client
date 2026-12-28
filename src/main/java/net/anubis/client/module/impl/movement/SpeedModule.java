@@ -13,12 +13,12 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_243;
-import net.minecraft.class_2596;
-import net.minecraft.class_2708;
-import net.minecraft.class_310;
-import net.minecraft.class_746;
-import net.minecraft.class_8042;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BundleS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class SpeedModule extends ClientModule {
@@ -72,7 +72,7 @@ public final class SpeedModule extends ClientModule {
             this.currentMode.onRubberband();
         }
 
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             timerMultiplier = 1.0F;
         } else if (!this.stopSpeed(player)) {
@@ -81,11 +81,11 @@ public final class SpeedModule extends ClientModule {
     }
 
     private void onPacketReceive(PacketReceiveNettyEvent event) {
-        if (event.packet instanceof class_2708) {
+        if (event.packet instanceof PlayerPositionLookS2CPacket) {
             this.rubberband = true;
-        } else if (event.packet instanceof class_8042 bundle) {
-            for (class_2596<?> packet : bundle.method_48324()) {
-                if (packet instanceof class_2708) {
+        } else if (event.packet instanceof BundleS2CPacket bundle) {
+            for (Packet<?> packet : bundle.getPackets()) {
+                if (packet instanceof PlayerPositionLookS2CPacket) {
                     this.rubberband = true;
                     break;
                 }
@@ -93,13 +93,13 @@ public final class SpeedModule extends ClientModule {
         }
     }
 
-    public class_243 onSelfMove(class_746 player, class_243 movement) {
-        if (player == class_310.method_1551().field_1724 && !this.stopSpeed(player)) {
+    public Vec3d onSelfMove(ClientPlayerEntity player, Vec3d movement) {
+        if (player == MinecraftClient.getInstance().player && !this.stopSpeed(player)) {
             float timerValue = this.timer.get();
             timerMultiplier = timerValue != 1.0F && isMoving(player) ? timerValue : 1.0F;
-            class_243 result = this.currentMode.onMove(player, movement);
-            if (result != movement && movement == player.method_18798()) {
-                player.method_18799(result);
+            Vec3d result = this.currentMode.onMove(player, movement);
+            if (result != movement && movement == player.getVelocity()) {
+                player.setVelocity(result);
             }
 
             return result;
@@ -108,20 +108,20 @@ public final class SpeedModule extends ClientModule {
         }
     }
 
-    private boolean stopSpeed(class_746 player) {
-        if (player.method_6128() || player.method_6101() || player.method_5854() != null) {
+    private boolean stopSpeed(ClientPlayerEntity player) {
+        if (player.isGliding() || player.isClimbing() || player.getVehicle() != null) {
             return true;
-        } else if (!this.whenSneaking.get() && player.method_5715()) {
+        } else if (!this.whenSneaking.get() && player.isSneaking()) {
             return true;
         } else {
-            return this.onlyOnGround.get() && !player.method_24828() && this.mode.is("Vanilla")
+            return this.onlyOnGround.get() && !player.isOnGround() && this.mode.is("Vanilla")
                 ? true
-                : !this.inLiquids.get() && (player.method_5799() || player.method_5771());
+                : !this.inLiquids.get() && (player.isTouchingWater() || player.isInLava());
         }
     }
 
-    public static boolean isMoving(class_746 player) {
-        return player.field_6250 != 0.0F || player.field_6212 != 0.0F;
+    public static boolean isMoving(ClientPlayerEntity player) {
+        return player.forwardSpeed != 0.0F || player.sidewaysSpeed != 0.0F;
     }
 
     public double vanillaSpeed() {

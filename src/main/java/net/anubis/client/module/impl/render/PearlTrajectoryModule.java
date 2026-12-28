@@ -23,15 +23,15 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.PearlTrajectorySimulator;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12179;
-import net.minecraft.class_12180;
-import net.minecraft.class_1297;
-import net.minecraft.class_1684;
-import net.minecraft.class_2350;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_3965;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.DrawStyle;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 
 @Environment(EnvType.CLIENT)
 public final class PearlTrajectoryModule extends ClientModule implements HudOverlayProvider {
@@ -47,7 +47,7 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
     private static final String LANDING_RING = "Ring";
     private static final String LANDING_BOX = "Box";
     private static final String LANDING_NONE = "None";
-    private final Map<Integer, List<class_243>> trails = new HashMap<>();
+    private final Map<Integer, List<Vec3d>> trails = new HashMap<>();
     private final List<PearlTrajectoryModule.Label> labels = new ArrayList<>();
     private long labelsAt;
     private long predictionShownAt = -1L;
@@ -77,16 +77,16 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 != null && mc.field_1724 != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null && mc.player != null) {
             Set<Integer> active = new HashSet<>();
 
-            for (class_1297 entity : mc.field_1687.method_18112()) {
-                if (entity instanceof class_1684 pearl && this.isTracked(pearl, mc)) {
-                    active.add(pearl.method_5628());
-                    List<class_243> points = this.trails.computeIfAbsent(pearl.method_5628(), ignored -> new ArrayList<>());
-                    class_243 position = pearl.method_73189();
-                    if (points.isEmpty() || !(points.getLast().method_1025(position) < 1.0E-4)) {
+            for (Entity entity : mc.world.getEntities()) {
+                if (entity instanceof EnderPearlEntity pearl && this.isTracked(pearl, mc)) {
+                    active.add(pearl.getId());
+                    List<Vec3d> points = this.trails.computeIfAbsent(pearl.getId(), ignored -> new ArrayList<>());
+                    Vec3d position = pearl.getEntityPos();
+                    if (points.isEmpty() || !(points.getLast().squaredDistanceTo(position) < 1.0E-4)) {
                         points.add(position);
                         if (points.size() > 200) {
                             points.removeFirst();
@@ -104,20 +104,20 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
     @EventHandler
     public void onRender3D(Render3DEvent event) {
         this.labels.clear();
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null && mc.field_1687 != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null && mc.world != null) {
             long now = System.nanoTime();
             this.labelsAt = now;
             float time = (float)(now - EPOCH) / 1.0E9F;
             float width = this.sLineWidth.get();
-            class_243 eye = mc.field_1724.method_5836(event.partialTick);
-            if (this.sPredict.get() && PearlTrajectorySimulator.isHoldingPearl(mc.field_1724)) {
+            Vec3d eye = mc.player.getCameraPosVec(event.partialTick);
+            if (this.sPredict.get() && PearlTrajectorySimulator.isHoldingPearl(mc.player)) {
                 if (this.predictionShownAt < 0L) {
                     this.predictionShownAt = now;
                 }
 
                 float pop = easeOutBack(Math.min(1.0F, (float)(now - this.predictionShownAt) / 1.0E9F / 0.22F));
-                PearlTrajectorySimulator.SimulationResult result = PearlTrajectorySimulator.simulate(mc.field_1687, mc.field_1724, event.partialTick);
+                PearlTrajectorySimulator.SimulationResult result = PearlTrajectorySimulator.simulate(mc.world, mc.player, event.partialTick);
                 this.drawPath(result.points(), width, true, false, 1.0F);
                 this.drawLanding(result, pop, time, width, 1.0F);
                 this.addLabel(result, eye, null);
@@ -125,32 +125,32 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
                 this.predictionShownAt = -1L;
             }
 
-            for (class_1297 entity : mc.field_1687.method_18112()) {
-                if (entity instanceof class_1684 pearl && this.isTracked(pearl, mc)) {
-                    class_243 head = pearl.method_30950(event.partialTick);
+            for (Entity entity : mc.world.getEntities()) {
+                if (entity instanceof EnderPearlEntity pearl && this.isTracked(pearl, mc)) {
+                    Vec3d head = pearl.getLerpedPos(event.partialTick);
                     if (this.sTrail.get()) {
-                        this.drawTrail(this.trails.get(pearl.method_5628()), head, width);
+                        this.drawTrail(this.trails.get(pearl.getId()), head, width);
                     }
 
-                    PearlTrajectorySimulator.SimulationResult rest = PearlTrajectorySimulator.simulate(mc.field_1687, pearl);
-                    List<class_243> ahead = new ArrayList<>(rest.points());
+                    PearlTrajectorySimulator.SimulationResult rest = PearlTrajectorySimulator.simulate(mc.world, pearl);
+                    List<Vec3d> ahead = new ArrayList<>(rest.points());
                     ahead.set(0, head);
                     this.drawPath(ahead, width * 0.8F, false, true, 0.7F);
                     this.drawLanding(rest, 1.0F, time, width, 0.75F);
-                    class_1297 owner = pearl.method_24921();
-                    boolean own = owner == null || owner == mc.field_1724;
-                    this.addLabel(rest, eye, own ? null : NameProtectModule.protect(owner.method_5477()).getString());
+                    Entity owner = pearl.getOwner();
+                    boolean own = owner == null || owner == mc.player;
+                    this.addLabel(rest, eye, own ? null : NameProtectModule.protect(owner.getName()).getString());
                 }
             }
         }
     }
 
-    private void drawPath(List<class_243> points, float width, boolean fadeIn, boolean dashed, float alphaMul) {
+    private void drawPath(List<Vec3d> points, float width, boolean fadeIn, boolean dashed, float alphaMul) {
         if (points.size() >= 2) {
             double total = 0.0;
 
             for (int i = 1; i < points.size(); i++) {
-                total += points.get(i - 1).method_1022(points.get(i));
+                total += points.get(i - 1).distanceTo(points.get(i));
             }
 
             if (!(total <= 1.0E-6)) {
@@ -161,9 +161,9 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
                 int piece = 0;
 
                 for (int i = 1; i < points.size(); i++) {
-                    class_243 a = points.get(i - 1);
-                    class_243 b = points.get(i);
-                    double length = a.method_1022(b);
+                    Vec3d a = points.get(i - 1);
+                    Vec3d b = points.get(i);
+                    double length = a.distanceTo(b);
                     int pieces = Math.max(1, (int)Math.ceil(length / 0.45));
 
                     for (int p = 0; p < pieces; piece++) {
@@ -178,13 +178,13 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
 
                             if (!(alpha < 0.02F)) {
                                 int color = scaleAlpha(lerpArgb(start, end, (float)(mid / total)), alpha);
-                                class_243 from = a.method_35590(b, t0);
-                                class_243 to = a.method_35590(b, t1);
+                                Vec3d from = a.lerp(b, t0);
+                                Vec3d to = a.lerp(b, t1);
                                 if (glow) {
-                                    class_12180.method_75546(from, to, scaleAlpha(color, 0.2F), width * 3.2F).method_75533();
+                                    GizmoDrawing.line(from, to, scaleAlpha(color, 0.2F), width * 3.2F).ignoreOcclusion();
                                 }
 
-                                class_12180.method_75546(from, to, color, width).method_75533();
+                                GizmoDrawing.line(from, to, color, width).ignoreOcclusion();
                             }
                         }
 
@@ -197,16 +197,16 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
         }
     }
 
-    private void drawTrail(List<class_243> points, class_243 head, float width) {
+    private void drawTrail(List<Vec3d> points, Vec3d head, float width) {
         if (points != null && !points.isEmpty()) {
             int color = this.sColor.argb();
             int count = points.size() + 1;
 
             for (int i = 1; i < count; i++) {
-                class_243 from = points.get(i - 1);
-                class_243 to = i < points.size() ? points.get(i) : head;
+                Vec3d from = points.get(i - 1);
+                Vec3d to = i < points.size() ? points.get(i) : head;
                 float alpha = 0.15F + 0.85F * i / (count - 1.0F);
-                class_12180.method_75546(from, to, scaleAlpha(color, alpha), width).method_75533();
+                GizmoDrawing.line(from, to, scaleAlpha(color, alpha), width).ignoreOcclusion();
             }
         }
     }
@@ -214,21 +214,21 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
     private void drawLanding(PearlTrajectorySimulator.SimulationResult result, float scale, float time, float width, float alphaMul) {
         int hitColor = scaleAlpha(this.sHitColor.argb(), alphaMul);
         if (result.entityHit() != null) {
-            class_238 box = result.entityHit().method_5829().method_1014(0.05);
-            class_12180.method_75541(box, class_12179.method_75537(hitColor, width, scaleAlpha(hitColor, 0.14F))).method_75533();
+            Box box = result.entityHit().getBoundingBox().expand(0.05);
+            GizmoDrawing.box(box, DrawStyle.filledAndStroked(hitColor, width, scaleAlpha(hitColor, 0.14F))).ignoreOcclusion();
         } else {
-            class_3965 hit = result.blockHit();
+            BlockHitResult hit = result.blockHit();
             String mode = this.sLanding.get();
             if (hit != null && !"None".equals(mode)) {
                 int color = scaleAlpha(this.sGradient.get() ? this.sEndColor.argb() : this.sColor.argb(), alphaMul);
-                class_2350 face = hit.method_17780();
-                class_243 normal = new class_243(face.method_10148(), face.method_10164(), face.method_10165());
+                Direction face = hit.getSide();
+                Vec3d normal = new Vec3d(face.getOffsetX(), face.getOffsetY(), face.getOffsetZ());
                 if ("Box".equals(mode)) {
-                    class_238 box = new class_238(hit.method_17777()).method_1014(0.002);
-                    class_12180.method_75548(box.method_61125(), box.method_61126(), face, class_12179.method_75537(color, width, scaleAlpha(color, 0.22F)))
-                        .method_75533();
+                    Box box = new Box(hit.getBlockPos()).expand(0.002);
+                    GizmoDrawing.face(box.getMinPos(), box.getMaxPos(), face, DrawStyle.filledAndStroked(color, width, scaleAlpha(color, 0.22F)))
+                        .ignoreOcclusion();
                 } else {
-                    class_243 centre = result.landing().method_1019(normal.method_1021(0.02));
+                    Vec3d centre = result.landing().add(normal.multiply(0.02));
                     float pulse = 1.0F + 0.05F * (float)Math.sin(time * 5.0F);
                     drawRing(centre, normal, 0.38F * scale * pulse, color, width);
                     drawCross(centre, normal, 0.09F * scale, color, width);
@@ -240,17 +240,17 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
         }
     }
 
-    private static void drawRing(class_243 centre, class_243 normal, float radius, int color, float width) {
+    private static void drawRing(Vec3d centre, Vec3d normal, float radius, int color, float width) {
         if ((color >>> 24 & 0xFF) >= 4 && !(radius <= 0.0F)) {
-            class_243[] basis = planeBasis(normal);
-            class_243 previous = null;
+            Vec3d[] basis = planeBasis(normal);
+            Vec3d previous = null;
 
             for (int i = 0; i <= 48; i++) {
                 double angle = (Math.PI * 2) * i / 48.0;
-                class_243 point = centre.method_1019(basis[0].method_1021(Math.cos(angle) * radius))
-                    .method_1019(basis[1].method_1021(Math.sin(angle) * radius));
+                Vec3d point = centre.add(basis[0].multiply(Math.cos(angle) * radius))
+                    .add(basis[1].multiply(Math.sin(angle) * radius));
                 if (previous != null) {
-                    class_12180.method_75546(previous, point, color, width).method_75533();
+                    GizmoDrawing.line(previous, point, color, width).ignoreOcclusion();
                 }
 
                 previous = point;
@@ -258,24 +258,24 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
         }
     }
 
-    private static void drawCross(class_243 centre, class_243 normal, float half, int color, float width) {
-        class_243[] basis = planeBasis(normal);
-        class_12180.method_75546(centre.method_1019(basis[0].method_1021(-half)), centre.method_1019(basis[0].method_1021(half)), color, width).method_75533();
-        class_12180.method_75546(centre.method_1019(basis[1].method_1021(-half)), centre.method_1019(basis[1].method_1021(half)), color, width).method_75533();
+    private static void drawCross(Vec3d centre, Vec3d normal, float half, int color, float width) {
+        Vec3d[] basis = planeBasis(normal);
+        GizmoDrawing.line(centre.add(basis[0].multiply(-half)), centre.add(basis[0].multiply(half)), color, width).ignoreOcclusion();
+        GizmoDrawing.line(centre.add(basis[1].multiply(-half)), centre.add(basis[1].multiply(half)), color, width).ignoreOcclusion();
     }
 
-    private static class_243[] planeBasis(class_243 normal) {
-        class_243 u = Math.abs(normal.field_1351) > 0.9 ? new class_243(1.0, 0.0, 0.0) : normal.method_1036(new class_243(0.0, 1.0, 0.0)).method_1029();
-        return new class_243[]{u, normal.method_1036(u).method_1029()};
+    private static Vec3d[] planeBasis(Vec3d normal) {
+        Vec3d u = Math.abs(normal.y) > 0.9 ? new Vec3d(1.0, 0.0, 0.0) : normal.crossProduct(new Vec3d(0.0, 1.0, 0.0)).normalize();
+        return new Vec3d[]{u, normal.crossProduct(u).normalize()};
     }
 
-    private void addLabel(PearlTrajectorySimulator.SimulationResult result, class_243 eye, String owner) {
+    private void addLabel(PearlTrajectorySimulator.SimulationResult result, Vec3d eye, String owner) {
         if (this.sInfo.get() && result.landed()) {
             String time = String.format(Locale.ROOT, "%.1fs", result.ticks() / 20.0F);
-            String primary = String.format(Locale.ROOT, "%.1fm", eye.method_1022(result.landing()));
+            String primary = String.format(Locale.ROOT, "%.1fm", eye.distanceTo(result.landing()));
             String secondary;
             if (result.entityHit() != null) {
-                secondary = NameProtectModule.protect(result.entityHit().method_5477()).getString() + "  ·  " + time;
+                secondary = NameProtectModule.protect(result.entityHit().getName()).getString() + "  ·  " + time;
             } else {
                 secondary = owner != null ? owner + "  ·  " + time : time;
             }
@@ -284,12 +284,12 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
         }
     }
 
-    private boolean isTracked(class_1684 pearl, class_310 mc) {
-        if (pearl.method_31481()) {
+    private boolean isTracked(EnderPearlEntity pearl, MinecraftClient mc) {
+        if (pearl.isRemoved()) {
             return false;
         } else {
-            class_1297 owner = pearl.method_24921();
-            return owner == null || owner == mc.field_1724 || this.sOthers.get();
+            Entity owner = pearl.getOwner();
+            return owner == null || owner == mc.player || this.sOthers.get();
         }
     }
 
@@ -301,10 +301,10 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
     @Override
     public void renderHudOverlay(ImDrawList dl, float screenW, float screenH) {
         if (!this.labels.isEmpty() && System.nanoTime() - this.labelsAt <= 250000000L) {
-            class_310 mc = class_310.method_1551();
+            MinecraftClient mc = MinecraftClient.getInstance();
 
             for (PearlTrajectoryModule.Label label : this.labels) {
-                float[] screen = WorldLabel.project(mc, label.pos().method_1031(0.0, 0.35, 0.0), screenW, screenH);
+                float[] screen = WorldLabel.project(mc, label.pos().add(0.0, 0.35, 0.0), screenW, screenH);
                 if (screen != null) {
                     WorldLabel.drawText(dl, screen[0], screen[1], label.primary(), label.secondary(), 1.0F);
                 }
@@ -355,6 +355,6 @@ public final class PearlTrajectoryModule extends ClientModule implements HudOver
     }
 
     @Environment(EnvType.CLIENT)
-    private record Label(class_243 pos, String primary, String secondary) {
+    private record Label(Vec3d pos, String primary, String secondary) {
     }
 }

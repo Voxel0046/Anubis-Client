@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2540;
-import net.minecraft.class_6603;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.ChunkData;
 
 @Environment(EnvType.CLIENT)
 public final class HiddenDebrisScanner {
@@ -18,28 +18,28 @@ public final class HiddenDebrisScanner {
     private HiddenDebrisScanner() {
     }
 
-    public static List<Integer> findHiddenSections(class_6603 data, int sectionCount, int minSectionY, int targetStateId) {
+    public static List<Integer> findHiddenSections(ChunkData data, int sectionCount, int minSectionY, int targetStateId) {
         Objects.requireNonNull(data, "data");
         if (targetStateId < 0) {
             throw new IllegalArgumentException("targetStateId must be non-negative");
         } else {
-            class_2540 buf = data.method_38586();
+            PacketByteBuf buf = data.getSectionsDataBuf();
 
-            List var6;
+            List list;
             try {
                 List<Integer> sections = scanSections(buf, sectionCount, minSectionY, targetStateId);
                 return buf.readableBytes() == 0 ? sections : List.of();
-            } catch (RuntimeException var10) {
-                var6 = List.of();
+            } catch (RuntimeException ignored) {
+                list = List.of();
             } finally {
                 buf.release();
             }
 
-            return var6;
+            return list;
         }
     }
 
-    static List<Integer> scanSections(class_2540 buf, int sectionCount, int minSectionY, int targetStateId) {
+    static List<Integer> scanSections(PacketByteBuf buf, int sectionCount, int minSectionY, int targetStateId) {
         Objects.requireNonNull(buf, "buf");
         if (sectionCount >= 0 && targetStateId >= 0) {
             List<Integer> hidden = new ArrayList<>();
@@ -59,16 +59,16 @@ public final class HiddenDebrisScanner {
         }
     }
 
-    private static HiddenDebrisScanner.PaletteRead readPalette(class_2540 buf, int valueCount, int maxPaletteBits, int minBits, int target) {
+    private static HiddenDebrisScanner.PaletteRead readPalette(PacketByteBuf buf, int valueCount, int maxPaletteBits, int minBits, int target) {
         int bits = buf.readUnsignedByte();
         int storageBits;
         int[] palette;
         if (bits == 0) {
             storageBits = 0;
-            palette = new int[]{buf.method_10816()};
+            palette = new int[]{buf.readVarInt()};
         } else if (bits <= maxPaletteBits) {
             storageBits = Math.max(minBits, bits);
-            int size = buf.method_10816();
+            int size = buf.readVarInt();
             if (size <= 0 || size > 1 << storageBits) {
                 throw new IllegalArgumentException("invalid local palette size");
             }
@@ -76,7 +76,7 @@ public final class HiddenDebrisScanner {
             palette = new int[size];
 
             for (int i = 0; i < size; i++) {
-                palette[i] = buf.method_10816();
+                palette[i] = buf.readVarInt();
             }
         } else {
             storageBits = bits;
@@ -98,7 +98,7 @@ public final class HiddenDebrisScanner {
             } else {
                 boolean paletteHasTarget = palette != null && contains(palette, target);
                 if (!paletteHasTarget) {
-                    buf.method_52994((int)bytes);
+                    buf.skipBytes((int)bytes);
                     return new HiddenDebrisScanner.PaletteRead(false, true);
                 } else {
                     int used = 0;
@@ -121,7 +121,7 @@ public final class HiddenDebrisScanner {
                         }
                     }
 
-                    buf.method_52994((int)bytes);
+                    buf.skipBytes((int)bytes);
                     return new HiddenDebrisScanner.PaletteRead(paletteHasTarget, used == 0);
                 }
             }

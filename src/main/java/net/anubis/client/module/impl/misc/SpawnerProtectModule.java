@@ -21,26 +21,26 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.module.setting.StringSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1268;
-import net.minecraft.class_1297;
-import net.minecraft.class_1542;
-import net.minecraft.class_1657;
-import net.minecraft.class_1707;
-import net.minecraft.class_1713;
-import net.minecraft.class_1799;
-import net.minecraft.class_2246;
-import net.minecraft.class_2248;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_243;
-import net.minecraft.class_2480;
-import net.minecraft.class_2561;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_3965;
-import net.minecraft.class_419;
-import net.minecraft.class_746;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ShulkerBoxBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.DisconnectedScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class SpawnerProtectModule extends ClientModule {
@@ -61,8 +61,8 @@ public final class SpawnerProtectModule extends ClientModule {
     );
     private final StringSetting webhookUrl = this.addSetting("webhook-url", new StringSetting("Webhook URL", ""));
     private SpawnerProtectModule.State currentState = SpawnerProtectModule.State.WAITING_FOR_STRANGER;
-    private class_2338 targetBlock;
-    private class_2338 targetChest;
+    private BlockPos targetBlock;
+    private BlockPos targetChest;
     private int chestTick;
     private int breakCooldown;
     private int lagWaitTicks;
@@ -135,27 +135,27 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void onBlockUpdate(BlockUpdateEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (!this.strangerDetected && mc.field_1724 != null && mc.field_1687 != null && !this.isNearSpawn() && this.detectBlockUpdates.get()) {
-            if (!event.oldState.method_26215() && !(event.oldState.method_26204() instanceof class_2480)) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!this.strangerDetected && mc.player != null && mc.world != null && !this.isNearSpawn() && this.detectBlockUpdates.get()) {
+            if (!event.oldState.isAir() && !(event.oldState.getBlock() instanceof ShulkerBoxBlock)) {
                 this.checkBlockUpdate(event.pos, event.newState);
             }
         }
     }
 
-    private void checkBlockUpdate(class_2338 pos, class_2680 newState) {
-        class_310 mc = class_310.method_1551();
-        if (!this.strangerDetected && mc.field_1687 != null) {
-            for (class_1657 player : mc.field_1687.method_18456()) {
-                if (player.method_33571().method_1022(class_243.method_24953(pos)) < 8.0 && this.isWhitelisted(player.method_5477().getString())) {
+    private void checkBlockUpdate(BlockPos pos, BlockState newState) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!this.strangerDetected && mc.world != null) {
+            for (PlayerEntity player : mc.world.getPlayers()) {
+                if (player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) < 8.0 && this.isWhitelisted(player.getName().getString())) {
                     return;
                 }
             }
 
-            if (pos.method_10264() > -64 && newState.method_26215()) {
-                if (!(mc.field_1724.method_33571().method_1022(class_243.method_24953(pos)) < 6.0)) {
-                    double dx = mc.field_1724.method_23317() - pos.method_10263();
-                    double dz = mc.field_1724.method_23321() - pos.method_10260();
+            if (pos.getY() > -64 && newState.isAir()) {
+                if (!(mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) < 6.0)) {
+                    double dx = mc.player.getX() - pos.getX();
+                    double dz = mc.player.getZ() - pos.getZ();
                     double horizontalDist = Math.sqrt(dx * dx + dz * dz);
                     if (!(horizontalDist > this.scanRange.get())) {
                         long now = System.currentTimeMillis();
@@ -173,7 +173,7 @@ public final class SpawnerProtectModule extends ClientModule {
                                 "\ud83d\udea8 UZAK TESPİT: Yakında bir blok kırıldı! (Yatay Mesafe: "
                                     + (int)horizontalDist
                                     + "m, Y: "
-                                    + pos.method_10264()
+                                    + pos.getY()
                                     + ")"
                             );
                             this.sendWebhook(
@@ -193,8 +193,8 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1761 == null || mc.field_1755 instanceof class_419) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen instanceof DisconnectedScreen) {
             this.resetModule();
         } else if (this.isNearSpawn()) {
             if (this.strangerDetected) {
@@ -240,24 +240,24 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void notifyNearbyPlayers() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         Set<UUID> present = new HashSet<>();
 
-        for (class_1657 player : mc.field_1687.method_18456()) {
-            if (player != mc.field_1724
-                && !player.method_7325()
-                && !this.isWhitelisted(player.method_5477().getString())
-                && !(mc.field_1724.method_5739(player) > this.scanRange.get())) {
-                present.add(player.method_5667());
-                if (!this.nearbyPlayers.contains(player.method_5667())) {
+        for (PlayerEntity player : mc.world.getPlayers()) {
+            if (player != mc.player
+                && !player.isSpectator()
+                && !this.isWhitelisted(player.getName().getString())
+                && !(mc.player.distanceTo(player) > this.scanRange.get())) {
+                present.add(player.getUuid());
+                if (!this.nearbyPlayers.contains(player.getUuid())) {
                     this.sendWebhook(
                         "\ud83d\udc64 A player entered your range",
                         "A new player is nearby. This event only sends a notification.",
                         5793266,
-                        SpawnerAlerts.field("Player", "`" + player.method_5477().getString() + "`", true),
-                        SpawnerAlerts.field("\ud83d\udccf Distance", String.format(Locale.ROOT, "%.1f blocks", mc.field_1724.method_5739(player)), true),
+                        SpawnerAlerts.field("Player", "`" + player.getName().getString() + "`", true),
+                        SpawnerAlerts.field("\ud83d\udccf Distance", String.format(Locale.ROOT, "%.1f blocks", mc.player.distanceTo(player)), true),
                         SpawnerAlerts.field("\ud83d\udee1️ Protection", this.strangerDetected ? "In progress" : "Standby", true),
-                        SpawnerAlerts.field("\ud83d\udccd Player location", coordinates(player.method_24515()), false)
+                        SpawnerAlerts.field("\ud83d\udccd Player location", coordinates(player.getBlockPos()), false)
                     );
                 }
             }
@@ -268,64 +268,64 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void handleRotation() {
-        class_310 mc = class_310.method_1551();
-        class_243 targetPos = null;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Vec3d targetPos = null;
         if (this.currentState == SpawnerProtectModule.State.WORKING) {
-            class_1542 dropped = this.findDroppedSpawner();
+            ItemEntity dropped = this.findDroppedSpawner();
             if (dropped != null) {
-                targetPos = dropped.method_73189();
+                targetPos = dropped.getEntityPos();
             } else {
                 this.retargetSpawner(mc);
                 if (this.targetBlock != null) {
-                    targetPos = class_243.method_24953(this.targetBlock);
+                    targetPos = Vec3d.ofCenter(this.targetBlock);
                 }
             }
         } else if ((this.currentState == SpawnerProtectModule.State.GOING_TO_CHEST || this.currentState == SpawnerProtectModule.State.OPENING_CHEST)
             && this.targetChest != null) {
-            targetPos = class_243.method_24953(this.targetChest);
+            targetPos = Vec3d.ofCenter(this.targetChest);
         }
 
         if (targetPos != null) {
-            this.smoothLook(mc.field_1724, targetPos);
+            this.smoothLook(mc.player, targetPos);
         }
     }
 
-    private void retargetSpawner(class_310 mc) {
+    private void retargetSpawner(MinecraftClient mc) {
         if (this.targetBlock == null
-            || mc.field_1687.method_8320(this.targetBlock).method_26204() != class_2246.field_10260
-            || mc.field_1724.method_24515().method_10262(this.targetBlock) > 256.0) {
-            this.targetBlock = this.findRandomBlock(class_2246.field_10260, 16);
+            || mc.world.getBlockState(this.targetBlock).getBlock() != Blocks.SPAWNER
+            || mc.player.getBlockPos().getSquaredDistance(this.targetBlock) > 256.0) {
+            this.targetBlock = this.findRandomBlock(Blocks.SPAWNER, 16);
             this.miningTicks = 0;
         }
     }
 
-    private void smoothLook(class_746 player, class_243 target) {
-        class_243 eyes = player.method_33571();
-        double dx = target.field_1352 - eyes.field_1352;
-        double dy = target.field_1351 - eyes.field_1351;
-        double dz = target.field_1350 - eyes.field_1350;
+    private void smoothLook(ClientPlayerEntity player, Vec3d target) {
+        Vec3d eyes = player.getEyePos();
+        double dx = target.x - eyes.x;
+        double dy = target.y - eyes.y;
+        double dz = target.z - eyes.z;
         double dist = Math.sqrt(dx * dx + dz * dz);
         float targetYaw = (float)Math.toDegrees(Math.atan2(-dx, dz));
         float targetPitch = (float)(-Math.toDegrees(Math.atan2(dy, dist)));
         float step = this.rotationSpeed.get();
-        player.method_36456(player.method_36454() + class_3532.method_15363(class_3532.method_15393(targetYaw - player.method_36454()), -step, step));
-        player.method_36457(player.method_36455() + class_3532.method_15363(class_3532.method_15393(targetPitch - player.method_36455()), -step, step));
+        player.setYaw(player.getYaw() + MathHelper.clamp(MathHelper.wrapDegrees(targetYaw - player.getYaw()), -step, step));
+        player.setPitch(player.getPitch() + MathHelper.clamp(MathHelper.wrapDegrees(targetPitch - player.getPitch()), -step, step));
     }
 
     private void handleWorking() {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player.field_7512 != player.field_7498) {
-            player.method_7346();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player.currentScreenHandler != player.playerScreenHandler) {
+            player.closeHandledScreen();
         }
 
         if (this.findDroppedSpawner() != null) {
             this.lagWaitTicks = 0;
             this.stopBreaking();
-            mc.field_1690.field_1894.method_23481(true);
+            mc.options.forwardKey.setPressed(true);
         } else {
             int spawners = this.getSpawnerCount();
-            if (spawners < this.targetStackCount.getInt() * 64 && (spawners <= 0 || player.method_31548().method_7376() != -1)) {
+            if (spawners < this.targetStackCount.getInt() * 64 && (spawners <= 0 || player.getInventory().getEmptySlot() != -1)) {
                 this.retargetSpawner(mc);
                 if (this.targetBlock == null) {
                     this.stopMovement();
@@ -339,27 +339,27 @@ public final class SpawnerProtectModule extends ClientModule {
                     }
                 } else {
                     this.lagWaitTicks = 0;
-                    if (player.method_33571().method_1022(class_243.method_24953(this.targetBlock)) > this.breakRange.get()) {
+                    if (player.getEyePos().distanceTo(Vec3d.ofCenter(this.targetBlock)) > this.breakRange.get()) {
                         this.stopBreaking();
-                        mc.field_1690.field_1894.method_23481(true);
+                        mc.options.forwardKey.setPressed(true);
                     } else {
-                        mc.field_1690.field_1894.method_23481(false);
+                        mc.options.forwardKey.setPressed(false);
                         this.miningTicks++;
                         if (this.miningTicks > 60) {
-                            mc.field_1761
-                                .method_2896(
+                            mc.interactionManager
+                                .interactBlock(
                                     player,
-                                    class_1268.field_5808,
-                                    new class_3965(class_243.method_24953(this.targetBlock), class_2350.field_11036, this.targetBlock, false)
+                                    Hand.MAIN_HAND,
+                                    new BlockHitResult(Vec3d.ofCenter(this.targetBlock), Direction.UP, this.targetBlock, false)
                                 );
-                            player.method_6104(class_1268.field_5808);
+                            player.swingHand(Hand.MAIN_HAND);
                             this.miningTicks = 0;
                         }
 
                         if (this.breakCooldown <= 0) {
-                            mc.field_1761.method_2902(this.targetBlock, class_2350.field_11036);
-                            player.method_6104(class_1268.field_5808);
-                            mc.field_1690.field_1886.method_23481(true);
+                            mc.interactionManager.updateBlockBreakingProgress(this.targetBlock, Direction.UP);
+                            player.swingHand(Hand.MAIN_HAND);
+                            mc.options.attackKey.setPressed(true);
                             this.breakCooldown = 6;
                         } else {
                             this.breakCooldown--;
@@ -374,7 +374,7 @@ public final class SpawnerProtectModule extends ClientModule {
 
     private void goToChest() {
         this.stopMovement();
-        this.targetChest = this.findNearestBlock(class_2246.field_10443, 4);
+        this.targetChest = this.findNearestBlock(Blocks.ENDER_CHEST, 4);
         if (this.targetChest != null) {
             this.currentState = SpawnerProtectModule.State.GOING_TO_CHEST;
         } else if (this.getEnderChestCount() > 0) {
@@ -388,16 +388,16 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void handleGoingToChest() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         if (this.targetChest == null) {
-            this.targetChest = this.findNearestBlock(class_2246.field_10443, 4);
+            this.targetChest = this.findNearestBlock(Blocks.ENDER_CHEST, 4);
         }
 
         if (this.targetChest == null) {
             this.currentState = SpawnerProtectModule.State.WORKING;
         } else {
-            mc.field_1690.field_1894.method_23481(true);
-            if (mc.field_1724.method_24515().method_19771(this.targetChest, 4.0)) {
+            mc.options.forwardKey.setPressed(true);
+            if (mc.player.getBlockPos().isWithinDistance(this.targetChest, 4.0)) {
                 this.stopMovement();
                 this.currentState = SpawnerProtectModule.State.OPENING_CHEST;
             }
@@ -405,7 +405,7 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void handleOpeningChest() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.updateSneak(false);
         if (this.chestTick > 200) {
             ModuleChat.send(this, "Ender chest açılamadı; eşyalar envanterde tutuluyor.");
@@ -413,16 +413,16 @@ public final class SpawnerProtectModule extends ClientModule {
             this.lagWaitTicks = 0;
         } else {
             if (this.chestTick % 12 == 0 && this.targetChest != null) {
-                mc.field_1761
-                    .method_2896(
-                        mc.field_1724,
-                        class_1268.field_5808,
-                        new class_3965(class_243.method_24953(this.targetChest), class_2350.field_11036, this.targetChest, false)
+                mc.interactionManager
+                    .interactBlock(
+                        mc.player,
+                        Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(this.targetChest), Direction.UP, this.targetChest, false)
                     );
             }
 
             this.chestTick++;
-            if (mc.field_1724.field_7512 instanceof class_1707) {
+            if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
                 this.chestTick = 0;
                 this.currentState = SpawnerProtectModule.State.DEPOSITING_ITEMS;
                 this.lagWaitTicks = 0;
@@ -431,7 +431,7 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void handleBuyingEChest() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.stopMovement();
         this.updateSneak(false);
         this.shopTick++;
@@ -439,7 +439,7 @@ public final class SpawnerProtectModule extends ClientModule {
             ModuleChat.send(this, "Market zaman aşımı; eşyalar envanterde tutuluyor.");
             this.currentState = SpawnerProtectModule.State.FINAL_EXIT;
             this.lagWaitTicks = 0;
-        } else if (this.shopSequence > 0 && mc.field_1755 == null && this.shopTick > 60) {
+        } else if (this.shopSequence > 0 && mc.currentScreen == null && this.shopTick > 60) {
             ModuleChat.send(this, "Market ekranı kapandı, baştan deneniyor...");
             this.shopSequence = 0;
             this.shopTick = 0;
@@ -447,7 +447,7 @@ public final class SpawnerProtectModule extends ClientModule {
             switch (this.shopSequence) {
                 case 0:
                     ModuleChat.send(this, "Market açılıyor: /shop");
-                    mc.method_1562().method_45730("shop");
+                    mc.getNetworkHandler().sendChatCommand("shop");
                     this.shopSequence = 1;
                     this.shopTick = 0;
                     break;
@@ -463,12 +463,12 @@ public final class SpawnerProtectModule extends ClientModule {
                 case 4:
                     if (this.getEnderChestCount() > 0) {
                         ModuleChat.send(this, "Ender Chest satın alındı.");
-                        mc.field_1724.method_7346();
+                        mc.player.closeHandledScreen();
                         this.currentState = SpawnerProtectModule.State.PLACING_ECHEST;
                         this.shopTick = 0;
                     } else if (this.shopTick > 100) {
                         ModuleChat.send(this, "Satın alma başarısız oldu (Zaman aşımı).");
-                        mc.field_1724.method_7346();
+                        mc.player.closeHandledScreen();
                         this.shopSequence = 0;
                         this.shopTick = 0;
                     }
@@ -476,24 +476,24 @@ public final class SpawnerProtectModule extends ClientModule {
         }
     }
 
-    private void shopStep(class_310 mc, String title, String message, int slot) {
-        if (mc.field_1755 != null && mc.field_1755.method_25440().getString().toUpperCase(Locale.ROOT).contains(title)) {
+    private void shopStep(MinecraftClient mc, String title, String message, int slot) {
+        if (mc.currentScreen != null && mc.currentScreen.getTitle().getString().toUpperCase(Locale.ROOT).contains(title)) {
             ModuleChat.send(this, message);
-            mc.field_1761.method_2906(mc.field_1724.field_7512.field_7763, slot, 0, class_1713.field_7790, mc.field_1724);
+            mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
             this.shopSequence++;
             this.shopTick = 0;
         }
     }
 
     private void handlePlacingEChest() {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         this.shopTick++;
         if (this.shopTick >= 10) {
             int slot = -1;
 
             for (int i = 0; i < 9; i++) {
-                if (player.method_31548().method_5438(i).method_7909() == class_2246.field_10443.method_8389()) {
+                if (player.getInventory().getStack(i).getItem() == Blocks.ENDER_CHEST.asItem()) {
                     slot = i;
                     break;
                 }
@@ -501,9 +501,9 @@ public final class SpawnerProtectModule extends ClientModule {
 
             if (slot == -1) {
                 for (int ix = 9; ix < 36; ix++) {
-                    if (player.method_31548().method_5438(ix).method_7909() == class_2246.field_10443.method_8389()) {
-                        player.method_7346();
-                        mc.field_1761.method_2906(player.field_7498.field_7763, ix, 0, class_1713.field_7791, player);
+                    if (player.getInventory().getStack(ix).getItem() == Blocks.ENDER_CHEST.asItem()) {
+                        player.closeHandledScreen();
+                        mc.interactionManager.clickSlot(player.playerScreenHandler.syncId, ix, 0, SlotActionType.SWAP, player);
                         this.shopTick = 0;
                         return;
                     }
@@ -512,14 +512,14 @@ public final class SpawnerProtectModule extends ClientModule {
                 this.currentState = SpawnerProtectModule.State.BUYING_ECHEST;
                 this.shopSequence = 0;
             } else {
-                player.method_31548().method_61496(slot);
-                class_2338 feet = player.method_24515();
-                class_2338 placePos = null;
+                player.getInventory().setSelectedSlot(slot);
+                BlockPos feet = player.getBlockPos();
+                BlockPos placePos = null;
 
-                for (class_2350 direction : class_2350.values()) {
-                    if (direction != class_2350.field_11036 && direction != class_2350.field_11033) {
-                        class_2338 candidate = feet.method_10093(direction);
-                        if (mc.field_1687.method_8320(candidate).method_45474() && !mc.field_1687.method_8320(candidate.method_10074()).method_26215()) {
+                for (Direction direction : Direction.values()) {
+                    if (direction != Direction.UP && direction != Direction.DOWN) {
+                        BlockPos candidate = feet.offset(direction);
+                        if (mc.world.getBlockState(candidate).isReplaceable() && !mc.world.getBlockState(candidate.down()).isAir()) {
                             placePos = candidate;
                             break;
                         }
@@ -531,14 +531,14 @@ public final class SpawnerProtectModule extends ClientModule {
                     this.currentState = SpawnerProtectModule.State.FINAL_EXIT;
                     this.lagWaitTicks = 0;
                 } else {
-                    class_2338 support = placePos.method_10074();
-                    mc.field_1761
-                        .method_2896(
+                    BlockPos support = placePos.down();
+                    mc.interactionManager
+                        .interactBlock(
                             player,
-                            class_1268.field_5808,
-                            new class_3965(class_243.method_24953(support).method_1031(0.0, 0.5, 0.0), class_2350.field_11036, support, false)
+                            Hand.MAIN_HAND,
+                            new BlockHitResult(Vec3d.ofCenter(support).add(0.0, 0.5, 0.0), Direction.UP, support, false)
                         );
-                    player.method_6104(class_1268.field_5808);
+                    player.swingHand(Hand.MAIN_HAND);
                     this.targetChest = placePos;
                     this.currentState = SpawnerProtectModule.State.GOING_TO_CHEST;
                 }
@@ -547,23 +547,23 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private int getEnderChestCount() {
-        return countInInventory(class_2246.field_10443);
+        return countInInventory(Blocks.ENDER_CHEST);
     }
 
     private void handleDepositing() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         if (this.lagWaitTicks < 15) {
             this.lagWaitTicks++;
-        } else if (!(mc.field_1724.field_7512 instanceof class_1707 chest)) {
+        } else if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler chest)) {
             this.currentState = SpawnerProtectModule.State.OPENING_CHEST;
             this.chestTick = 0;
         } else {
-            int var8 = chest.field_7761.size() - 36;
+            int val = chest.slots.size() - 36;
             boolean hasSpace = false;
 
-            for (int depositedSomething = 0; depositedSomething < var8; depositedSomething++) {
-                class_1799 stack = chest.method_7611(depositedSomething).method_7677();
-                if (stack.method_7960() || stack.method_7909() == class_2246.field_10260.method_8389() && stack.method_7947() < stack.method_7914()) {
+            for (int depositedSomething = 0; depositedSomething < val; depositedSomething++) {
+                ItemStack stack = chest.getSlot(depositedSomething).getStack();
+                if (stack.isEmpty() || stack.getItem() == Blocks.SPAWNER.asItem() && stack.getCount() < stack.getMaxCount()) {
                     hasSpace = true;
                     break;
                 }
@@ -572,23 +572,23 @@ public final class SpawnerProtectModule extends ClientModule {
             boolean depositedSomethingx = false;
 
             for (int i = 0; i < 36; i++) {
-                int slotId = var8 + i;
-                if (chest.method_7611(slotId).method_7677().method_7909() == class_2246.field_10260.method_8389()) {
+                int slotId = val + i;
+                if (chest.getSlot(slotId).getStack().getItem() == Blocks.SPAWNER.asItem()) {
                     if (!hasSpace) {
                         this.currentState = SpawnerProtectModule.State.FINAL_EXIT;
                         this.lagWaitTicks = 0;
                         return;
                     }
 
-                    mc.field_1761.method_2906(chest.field_7763, slotId, 0, class_1713.field_7794, mc.field_1724);
+                    mc.interactionManager.clickSlot(chest.syncId, slotId, 0, SlotActionType.QUICK_MOVE, mc.player);
                     depositedSomethingx = true;
                     break;
                 }
             }
 
             if (!depositedSomethingx) {
-                mc.field_1724.method_7346();
-                if (this.findNearestBlock(class_2246.field_10260, 16) != null) {
+                mc.player.closeHandledScreen();
+                if (this.findNearestBlock(Blocks.SPAWNER, 16) != null) {
                     this.currentState = SpawnerProtectModule.State.WORKING;
                 } else {
                     this.currentState = SpawnerProtectModule.State.FINAL_EXIT;
@@ -599,7 +599,7 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void handleFinalExit() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         if (this.lagWaitTicks == 0) {
             int remaining = this.getSpawnerCount();
             boolean leftOver = remaining > 0;
@@ -619,8 +619,8 @@ public final class SpawnerProtectModule extends ClientModule {
         this.updateSneak(false);
         this.lagWaitTicks++;
         if (this.lagWaitTicks > 40) {
-            if (mc.method_1562() != null) {
-                mc.method_1562().method_48296().method_10747(class_2561.method_43470("[SpawnerProtect] Görev tamamlandı, güvenli çıkış yapıldı."));
+            if (mc.getNetworkHandler() != null) {
+                mc.getNetworkHandler().getConnection().disconnect(Text.literal("[SpawnerProtect] Görev tamamlandı, güvenli çıkış yapıldı."));
             }
 
             this.resetModule();
@@ -630,50 +630,50 @@ public final class SpawnerProtectModule extends ClientModule {
 
     @SafeVarargs
     private void sendWebhook(String title, String description, int color, Map<String, Object>... eventFields) {
-        class_310 mc = class_310.method_1551();
-        if (!this.webhookUrl.get().isBlank() && mc.field_1724 != null && mc.field_1687 != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!this.webhookUrl.get().isBlank() && mc.player != null && mc.world != null) {
             List<Map<String, Object>> fields = new ArrayList<>(Arrays.asList(eventFields));
-            fields.add(SpawnerAlerts.field("\ud83d\udc64 Account", "`" + mc.field_1724.method_5477().getString() + "`", true));
-            fields.add(SpawnerAlerts.field("\ud83c\udf0d Dimension", "`" + mc.field_1687.method_27983().method_29177() + "`", true));
-            fields.add(SpawnerAlerts.field("\ud83d\udccd Your location", coordinates(mc.field_1724.method_24515()), false));
+            fields.add(SpawnerAlerts.field("\ud83d\udc64 Account", "`" + mc.player.getName().getString() + "`", true));
+            fields.add(SpawnerAlerts.field("\ud83c\udf0d Dimension", "`" + mc.world.getRegistryKey().getValue() + "`", true));
+            fields.add(SpawnerAlerts.field("\ud83d\udccd Your location", coordinates(mc.player.getBlockPos()), false));
             SpawnerAlerts.send(this.webhookUrl.get(), SpawnerAlerts.payload(title, description, color, fields, Instant.now()));
         }
     }
 
-    private static String coordinates(class_2338 pos) {
-        return "`X: " + pos.method_10263() + "  Y: " + pos.method_10264() + "  Z: " + pos.method_10260() + "`";
+    private static String coordinates(BlockPos pos) {
+        return "`X: " + pos.getX() + "  Y: " + pos.getY() + "  Z: " + pos.getZ() + "`";
     }
 
     private void updateSneak(boolean sneak) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null) {
-            mc.field_1724.method_5660(sneak);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null) {
+            mc.player.setSneaking(sneak);
         }
 
-        mc.field_1690.field_1832.method_23481(sneak);
+        mc.options.sneakKey.setPressed(sneak);
     }
 
     private boolean isNearSpawn() {
-        class_746 player = class_310.method_1551().field_1724;
-        return player != null && Math.abs(player.method_23317()) < 100.0 && Math.abs(player.method_23321()) < 100.0;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player != null && Math.abs(player.getX()) < 100.0 && Math.abs(player.getZ()) < 100.0;
     }
 
     private boolean isWhitelisted(String name) {
         return Arrays.stream(this.whitelist.get().split("[,;\\s]+")).anyMatch(entry -> entry.equalsIgnoreCase(name));
     }
 
-    private class_2338 findNearestBlock(class_2248 block, int radius) {
-        class_310 mc = class_310.method_1551();
-        class_2338 origin = mc.field_1724.method_24515();
-        class_2338 nearest = null;
+    private BlockPos findNearestBlock(Block block, int radius) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        BlockPos origin = mc.player.getBlockPos();
+        BlockPos nearest = null;
         double minDist = Double.MAX_VALUE;
 
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
-                    class_2338 pos = origin.method_10069(x, y, z);
-                    if (mc.field_1687.method_8320(pos).method_26204() == block) {
-                        double dist = origin.method_10262(pos);
+                    BlockPos pos = origin.add(x, y, z);
+                    if (mc.world.getBlockState(pos).getBlock() == block) {
+                        double dist = origin.getSquaredDistance(pos);
                         if (dist < minDist) {
                             minDist = dist;
                             nearest = pos;
@@ -686,17 +686,17 @@ public final class SpawnerProtectModule extends ClientModule {
         return nearest;
     }
 
-    private class_2338 findRandomBlock(class_2248 block, int radius) {
-        class_310 mc = class_310.method_1551();
-        class_2338 origin = mc.field_1724.method_24515();
-        List<class_2338> found = new ArrayList<>();
+    private BlockPos findRandomBlock(Block block, int radius) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        BlockPos origin = mc.player.getBlockPos();
+        List<BlockPos> found = new ArrayList<>();
         double maxDistSq = radius * radius;
 
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
-                    class_2338 pos = origin.method_10069(x, y, z);
-                    if (origin.method_10262(pos) <= maxDistSq && mc.field_1687.method_8320(pos).method_26204() == block) {
+                    BlockPos pos = origin.add(x, y, z);
+                    if (origin.getSquaredDistance(pos) <= maxDistSq && mc.world.getBlockState(pos).getBlock() == block) {
                         found.add(pos);
                     }
                 }
@@ -707,32 +707,32 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private int getSpawnerCount() {
-        return countInInventory(class_2246.field_10260);
+        return countInInventory(Blocks.SPAWNER);
     }
 
-    private static int countInInventory(class_2248 block) {
-        class_746 player = class_310.method_1551().field_1724;
+    private static int countInInventory(Block block) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         int count = 0;
 
         for (int i = 0; i < 36; i++) {
-            class_1799 stack = player.method_31548().method_5438(i);
-            if (stack.method_7909() == block.method_8389()) {
-                count += stack.method_7947();
+            ItemStack stack = player.getInventory().getStack(i);
+            if (stack.getItem() == block.asItem()) {
+                count += stack.getCount();
             }
         }
 
         return count;
     }
 
-    private class_1542 findDroppedSpawner() {
-        class_310 mc = class_310.method_1551();
-        class_1542 nearest = null;
+    private ItemEntity findDroppedSpawner() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ItemEntity nearest = null;
         float nearestDist = Float.MAX_VALUE;
 
-        for (class_1297 entity : mc.field_1687.method_18112()) {
-            if (entity instanceof class_1542 item && item.method_6983().method_7909() == class_2246.field_10260.method_8389()) {
-                float dist = mc.field_1724.method_5739(item);
-                if (!(dist >= 16.0F) && !item.method_6977() && dist < nearestDist) {
+        for (Entity entity : mc.world.getEntities()) {
+            if (entity instanceof ItemEntity item && item.getStack().getItem() == Blocks.SPAWNER.asItem()) {
+                float dist = mc.player.distanceTo(item);
+                if (!(dist >= 16.0F) && !item.cannotPickup() && dist < nearestDist) {
                     nearestDist = dist;
                     nearest = item;
                 }
@@ -743,10 +743,10 @@ public final class SpawnerProtectModule extends ClientModule {
     }
 
     private void stopBreaking() {
-        class_310 mc = class_310.method_1551();
-        mc.field_1690.field_1886.method_23481(false);
-        if (mc.field_1761 != null) {
-            mc.field_1761.method_2925();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        mc.options.attackKey.setPressed(false);
+        if (mc.interactionManager != null) {
+            mc.interactionManager.cancelBlockBreaking();
         }
 
         this.breakCooldown = 0;
@@ -754,7 +754,7 @@ public final class SpawnerProtectModule extends ClientModule {
 
     private void stopMovement() {
         this.stopBreaking();
-        class_310.method_1551().field_1690.field_1894.method_23481(false);
+        MinecraftClient.getInstance().options.forwardKey.setPressed(false);
     }
 
     @Environment(EnvType.CLIENT)

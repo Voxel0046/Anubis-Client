@@ -1,6 +1,6 @@
 package net.anubis.client.gui.mainmenu;
 
-import com.example.client.mixin.AccessorMenusJoinMultiplayerScreen;
+import net.anubis.client.mixin.AccessorMenusJoinMultiplayerScreen;
 import imgui.ImDrawList;
 import imgui.ImFont;
 import imgui.ImGui;
@@ -13,9 +13,9 @@ import net.anubis.client.proxy.Proxies;
 import net.anubis.client.proxy.Proxy;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1041;
-import net.minecraft.class_310;
-import net.minecraft.class_500;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.util.Window;
 
 @Environment(EnvType.CLIENT)
 public final class MultiplayerOverlay {
@@ -24,17 +24,17 @@ public final class MultiplayerOverlay {
     private static final float BUTTON_H = 62.0F;
     private static final float ICON = 34.0F;
     private static final float MARGIN = 16.0F;
-    private final class_500 screen;
+    private final MultiplayerScreen screen;
     private final ConnectionsPanel panel;
     private final DuskWidgets ui = new DuskWidgets();
     private final MenuFrame frame = new MenuFrame();
     private long shownAt;
     private boolean overButton;
 
-    public MultiplayerOverlay(class_500 screen) {
+    public MultiplayerOverlay(MultiplayerScreen screen) {
         this.screen = screen;
-        class_310 mc = class_310.method_1551();
-        this.panel = new ConnectionsPanel(() -> mc.method_63588(((AccessorMenusJoinMultiplayerScreen)screen)::anubis$refreshServerList));
+        MinecraftClient mc = MinecraftClient.getInstance();
+        this.panel = new ConnectionsPanel(() -> mc.send(((AccessorMenusJoinMultiplayerScreen)screen)::anubis$refreshServerList));
     }
 
     public void show() {
@@ -86,8 +86,8 @@ public final class MultiplayerOverlay {
     }
 
     private void header() {
-        class_1041 window = class_310.method_1551().method_22683();
-        double gui = window.method_4495();
+        Window window = MinecraftClient.getInstance().getWindow();
+        double gui = window.getScaleFactor();
         float s = this.frame.scale();
         float a = this.frame.intro(0.0F);
         float h = 62.0F * s;
@@ -100,7 +100,7 @@ public final class MultiplayerOverlay {
         boolean over = this.button(ConnectionsPanel.Tab.ACCOUNTS, "Accounts", null, margin, y, w, h, s, a);
         over |= this.button(ConnectionsPanel.Tab.PROXIES, "Proxies", proxy, margin + w + 8.0F * s, y, w, h, s, a);
         this.overButton = over;
-        float titleRight = (float)((window.method_4486() + class_310.method_1551().field_1772.method_27525(this.screen.method_25440())) / 2.0 * gui);
+        float titleRight = (float)((window.getScaledWidth() + MinecraftClient.getInstance().textRenderer.getWidth(this.screen.getTitle())) / 2.0 * gui);
         float right = this.frame.width() - margin;
         float room = right - titleRight - 3.0F * margin;
         if (!(room < 40.0F * s)) {
@@ -148,7 +148,7 @@ public final class MultiplayerOverlay {
             if (active != null) {
                 PlayerFaces.draw(dl, active, ix, iy, icon, s, a);
             } else {
-                PlayerFaces.draw(dl, class_310.method_1551().method_1548().method_44717(), false, ix, iy, icon, s, a);
+                PlayerFaces.draw(dl, MinecraftClient.getInstance().getSession().getUuidOrNull(), false, ix, iy, icon, s, a);
             }
         } else {
             ConnectionsPanel.proxyDot(dl, ix + icon * 0.5F, iy + icon * 0.5F, proxy != null, 2.1F * s, a);

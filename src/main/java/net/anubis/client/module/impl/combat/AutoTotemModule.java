@@ -1,7 +1,7 @@
 package net.anubis.client.module.impl.combat;
 
-import com.example.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
-import com.example.client.mixin.AccessorLocalPlayer;
+import net.anubis.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
+import net.anubis.client.mixin.AccessorLocalPlayer;
 import net.anubis.client.event.EventHandler;
 import net.anubis.client.event.EventPriority;
 import net.anubis.client.event.impl.TickEvent;
@@ -14,20 +14,20 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.pvp.InputControl;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1268;
-import net.minecraft.class_1661;
-import net.minecraft.class_1703;
-import net.minecraft.class_1713;
-import net.minecraft.class_1802;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_2846;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_634;
-import net.minecraft.class_640;
-import net.minecraft.class_746;
-import net.minecraft.class_2846.class_2847;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 
 @Environment(EnvType.CLIENT)
 public final class AutoTotemModule extends ClientModule {
@@ -67,13 +67,13 @@ public final class AutoTotemModule extends ClientModule {
 
     public static boolean busy() {
         AutoTotemModule module = instance;
-        class_746 player = class_310.method_1551().field_1724;
-        if (module != null && module.isEnabled() && player != null && !player.method_7325() && !player.method_56992()) {
-            class_1661 inventory = player.method_31548();
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (module != null && module.isEnabled() && player != null && !player.isSpectator() && !player.isInCreativeMode()) {
+            PlayerInventory inventory = player.getInventory();
             return wantsHotbar()
                 || module.awaitingServer(player)
                 || module.clickedAt == module.tick
-                || player.method_6079().method_7960() && (findStoredTotem(inventory) != -1 || findHotbarTotem(inventory) != -1);
+                || player.getOffHandStack().isEmpty() && (findStoredTotem(inventory) != -1 || findHotbarTotem(inventory) != -1);
         } else {
             return false;
         }
@@ -91,9 +91,9 @@ public final class AutoTotemModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
-            class_1661 inventory = player.method_31548();
+            PlayerInventory inventory = player.getInventory();
             if (this.heldSlot != -1) {
                 this.restoreHeld(inventory);
             }
@@ -109,23 +109,23 @@ public final class AutoTotemModule extends ClientModule {
     )
     public void onTick(TickEvent event) {
         this.tick++;
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         boolean settled = this.settling;
         this.settling = false;
         if (player != null
-            && mc.field_1687 != null
-            && mc.field_1761 != null
-            && mc.method_1562() != null
-            && !player.method_29504()
-            && !player.method_7325()
-            && !player.method_56992()) {
+            && mc.world != null
+            && mc.interactionManager != null
+            && mc.getNetworkHandler() != null
+            && !player.isDead()
+            && !player.isSpectator()
+            && !player.isInCreativeMode()) {
             if (this.heldSlot != -1) {
-                this.restoreHeld(player.method_31548());
+                this.restoreHeld(player.getInventory());
             }
 
             this.totemHand.tick(mc, player, this.doubleHand.get());
-            if (!player.method_6079().method_7960()) {
+            if (!player.getOffHandStack().isEmpty()) {
                 this.reactionAt = -1;
                 this.confirmDeadline = -1;
                 if (this.hotbarRefill.get()) {
@@ -145,17 +145,17 @@ public final class AutoTotemModule extends ClientModule {
         }
     }
 
-    private void refillOffhand(class_310 mc, class_746 player, boolean settled) {
-        class_1661 inventory = player.method_31548();
+    private void refillOffhand(MinecraftClient mc, ClientPlayerEntity player, boolean settled) {
+        PlayerInventory inventory = player.getInventory();
         int stored = findStoredTotem(inventory);
         if (stored != -1 && AutoInvTotemModule.clickSafe(player)) {
             click(mc, player, stored, 40);
             this.clickedAt = this.tick;
-        } else if (mc.field_1755 == null) {
+        } else if (mc.currentScreen == null) {
             int hotbar = findHotbarTotem(inventory);
             if (hotbar != -1) {
                 this.swapOffhand(mc, player, hotbar);
-            } else if (stored != -1 && !settled && this.tick >= this.idleUntil && !((AccessorLocalPlayer)player).anubis$lastSentInput().comp_3164()) {
+            } else if (stored != -1 && !settled && this.tick >= this.idleUntil && !((AccessorLocalPlayer)player).anubis$lastSentInput().sneak()) {
                 InputControl.idle();
                 this.settling = true;
             } else if (settled) {
@@ -164,10 +164,10 @@ public final class AutoTotemModule extends ClientModule {
         }
     }
 
-    private void refillHotbar(class_310 mc, class_746 player) {
-        class_1661 inventory = player.method_31548();
+    private void refillHotbar(MinecraftClient mc, ClientPlayerEntity player) {
+        PlayerInventory inventory = player.getInventory();
         int target = this.hotbarSlot.getInt() - 1;
-        if (!inventory.method_5438(target).method_31574(class_1802.field_8288) && AutoInvTotemModule.clickSafe(player)) {
+        if (!inventory.getStack(target).isOf(Items.TOTEM_OF_UNDYING) && AutoInvTotemModule.clickSafe(player)) {
             int stored = findStoredTotem(inventory);
             if (stored != -1) {
                 click(mc, player, stored, target);
@@ -176,45 +176,45 @@ public final class AutoTotemModule extends ClientModule {
         }
     }
 
-    private void swapOffhand(class_310 mc, class_746 player, int slot) {
-        class_634 connection = mc.method_1562();
-        class_1661 inventory = player.method_31548();
-        int previous = inventory.method_67532();
-        inventory.method_61496(slot);
-        ((AccessorElytraFlyMultiPlayerGameMode)mc.field_1761).anubis$elytraFlySyncSelected();
-        connection.method_52787(new class_2846(class_2847.field_12969, class_2338.field_10980, class_2350.field_11033));
+    private void swapOffhand(MinecraftClient mc, ClientPlayerEntity player, int slot) {
+        ClientPlayNetworkHandler connection = mc.getNetworkHandler();
+        PlayerInventory inventory = player.getInventory();
+        int previous = inventory.getSelectedSlot();
+        inventory.setSelectedSlot(slot);
+        ((AccessorElytraFlyMultiPlayerGameMode)mc.interactionManager).anubis$elytraFlySyncSelected();
+        connection.sendPacket(new PlayerActionC2SPacket(Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
         this.confirmDeadline = this.tick + confirmWindow(connection, player);
         if (slot != previous) {
-            if (player.method_6115() && player.method_6058() == class_1268.field_5808) {
+            if (player.isUsingItem() && player.getActiveHand() == Hand.MAIN_HAND) {
                 this.heldSlot = slot;
                 this.previousSlot = previous;
             } else {
-                inventory.method_61496(previous);
+                inventory.setSelectedSlot(previous);
             }
         }
     }
 
-    private void restoreHeld(class_1661 inventory) {
-        if (inventory.method_67532() == this.heldSlot) {
-            inventory.method_61496(this.previousSlot);
+    private void restoreHeld(PlayerInventory inventory) {
+        if (inventory.getSelectedSlot() == this.heldSlot) {
+            inventory.setSelectedSlot(this.previousSlot);
         }
 
         this.heldSlot = -1;
         this.previousSlot = -1;
     }
 
-    private static void click(class_310 mc, class_746 player, int inventorySlot, int button) {
-        class_1703 menu = player.field_7512;
-        if (menu.method_34255().method_7960()) {
-            ((AccessorElytraFlyMultiPlayerGameMode)mc.field_1761).anubis$elytraFlySyncSelected();
-            menu.method_37418(player.method_31548(), inventorySlot)
-                .ifPresent(slot -> mc.field_1761.method_2906(menu.field_7763, slot, button, class_1713.field_7791, player));
+    private static void click(MinecraftClient mc, ClientPlayerEntity player, int inventorySlot, int button) {
+        ScreenHandler menu = player.currentScreenHandler;
+        if (menu.getCursorStack().isEmpty()) {
+            ((AccessorElytraFlyMultiPlayerGameMode)mc.interactionManager).anubis$elytraFlySyncSelected();
+            menu.getSlotIndex(player.getInventory(), inventorySlot)
+                .ifPresent(slot -> mc.interactionManager.clickSlot(menu.syncId, slot, button, SlotActionType.SWAP, player));
         }
     }
 
-    private static int findStoredTotem(class_1661 inventory) {
+    private static int findStoredTotem(PlayerInventory inventory) {
         for (int i = 9; i < 36; i++) {
-            if (inventory.method_5438(i).method_31574(class_1802.field_8288)) {
+            if (inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING)) {
                 return i;
             }
         }
@@ -222,26 +222,26 @@ public final class AutoTotemModule extends ClientModule {
         return -1;
     }
 
-    private static int findHotbarTotem(class_1661 inventory) {
-        int selected = inventory.method_67532();
+    private static int findHotbarTotem(PlayerInventory inventory) {
+        int selected = inventory.getSelectedSlot();
 
         for (int i = 0; i < 9; i++) {
-            if (i != selected && inventory.method_5438(i).method_31574(class_1802.field_8288)) {
+            if (i != selected && inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING)) {
                 return i;
             }
         }
 
-        return inventory.method_5438(selected).method_31574(class_1802.field_8288) ? selected : -1;
+        return inventory.getStack(selected).isOf(Items.TOTEM_OF_UNDYING) ? selected : -1;
     }
 
-    private static int confirmWindow(class_634 connection, class_746 player) {
-        class_640 info = connection.method_2871(player.method_5667());
-        int latencyMs = info != null ? info.method_2959() : 0;
-        return class_3532.method_15340(latencyMs / 25 + 4, 10, 40);
+    private static int confirmWindow(ClientPlayNetworkHandler connection, ClientPlayerEntity player) {
+        PlayerListEntry info = connection.getPlayerListEntry(player.getUuid());
+        int latencyMs = info != null ? info.getLatency() : 0;
+        return MathHelper.clamp(latencyMs / 25 + 4, 10, 40);
     }
 
-    private boolean awaitingServer(class_746 player) {
-        return this.confirmDeadline >= 0 && this.tick < this.confirmDeadline && !player.method_6079().method_31574(class_1802.field_8288);
+    private boolean awaitingServer(ClientPlayerEntity player) {
+        return this.confirmDeadline >= 0 && this.tick < this.confirmDeadline && !player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
     }
 
     private void reset() {

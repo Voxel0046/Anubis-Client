@@ -4,7 +4,7 @@ import java.util.BitSet;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_6606;
+import net.minecraft.network.packet.s2c.play.LightData;
 
 @Environment(EnvType.CLIENT)
 public final class LightDataClassifier {
@@ -42,14 +42,14 @@ public final class LightDataClassifier {
         }
     }
 
-    public static void apply(class_6606 data, ChunkLightSnapshot snapshot) {
-        applyTrack(data.method_38601(), data.method_38604(), data.method_38606(), snapshot.sky);
+    public static void apply(LightData data, ChunkLightSnapshot snapshot) {
+        applyTrack(data.getInitedSky(), data.getUninitedSky(), data.getSkyNibbles(), snapshot.sky);
     }
 
-    static int sentNotDark(class_6606 data, int sectionCount, int bottomSectionY) {
-        BitSet mask = data.method_38601();
-        BitSet empty = data.method_38604();
-        List<byte[]> updates = data.method_38606();
+    static int sentNotDark(LightData data, int sectionCount, int bottomSectionY) {
+        BitSet mask = data.getInitedSky();
+        BitSet empty = data.getUninitedSky();
+        List<byte[]> updates = data.getSkyNibbles();
         int bits = 0;
         int next = 0;
 

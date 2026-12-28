@@ -1,0 +1,55 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.17-SNAPSHOT'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    maven { name = 'SpongePowered'; url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    compileOnly "io.github.llamalad7:mixinextras-fabric:${project.mixinextras_version}"
+
+    modImplementation "net.fabricmc.fabric-api:fabric-api-base:${project.fabric_api_base_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-key-binding-api-v1:${project.fabric_key_binding_api_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-lifecycle-events-v1:${project.fabric_lifecycle_events_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-rendering-fluids-v1:${project.fabric_rendering_fluids_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-resource-loader-v0:${project.fabric_resource_loader_v0_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-resource-loader-v1:${project.fabric_resource_loader_v1_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-screen-api-v1:${project.fabric_screen_api_version}"
+    modCompileOnly "net.fabricmc.fabric-api:fabric-renderer-api-v1:${project.fabric_renderer_api_version}"
+    modCompileOnly "net.fabricmc.fabric-api:fabric-renderer-indigo:${project.fabric_renderer_indigo_version}"
+
+    // These are shipped to players via the jars already placed in src/main/resources/META-INF/jars
+    // (listed in fabric.mod.json), so they are only needed on the compile/dev classpath here.
+    implementation "io.github.spair:imgui-java-binding:${project.imgui_version}"
+    implementation "io.github.spair:imgui-java-lwjgl3:${project.imgui_version}"
+    implementation "io.netty:netty-codec-socks:${project.netty_version}"
+    implementation "io.netty:netty-handler-proxy:${project.netty_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = 21
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    manifest {
+        attributes 'Fabric-Jar-Type': 'classes'
+    }
+}

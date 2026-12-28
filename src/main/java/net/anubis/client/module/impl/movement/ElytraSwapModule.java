@@ -1,7 +1,7 @@
 package net.anubis.client.module.impl.movement;
 
-import com.example.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
-import com.example.client.mixin.AccessorLocalPlayer;
+import net.anubis.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
+import net.anubis.client.mixin.AccessorLocalPlayer;
 import net.anubis.client.chat.ModuleChat;
 import net.anubis.client.event.EventPriority;
 import net.anubis.client.event.Stage;
@@ -20,29 +20,29 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.pvp.InputControl;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10192;
-import net.minecraft.class_1304;
-import net.minecraft.class_1309;
-import net.minecraft.class_1661;
-import net.minecraft.class_1713;
-import net.minecraft.class_1792;
-import net.minecraft.class_1799;
-import net.minecraft.class_1890;
-import net.minecraft.class_2561;
-import net.minecraft.class_2815;
-import net.minecraft.class_310;
-import net.minecraft.class_5134;
-import net.minecraft.class_746;
-import net.minecraft.class_9285;
-import net.minecraft.class_9334;
-import net.minecraft.class_9701;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.component.type.AttributeModifiersComponent;
+import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.text.Text;
 
 @Environment(EnvType.CLIENT)
 public final class ElytraSwapModule extends ClientModule {
     private static final int[] SOURCE_INDICES = sourceIndices();
     private static final int MAX_WAIT_TICKS = 20;
     private static final int CHEST_SLOT_ID = 6;
-    private static final class_2561 SWAP_FAILED = ModuleChat.body().danger("Swap failed").text(", the item didn't move into the chest slot").build();
+    private static final Text SWAP_FAILED = ModuleChat.body().danger("Swap failed").text(", the item didn't move into the chest slot").build();
     private final KeySetting key = this.addSetting("key", new KeySetting("Key", -1));
     private final BooleanSetting swapBackOnLanding = this.addSetting("swap-back-on-landing", new BooleanSetting("Swap Back on Landing", true));
     private final NumberSetting landingDelay = this.addSetting("landing-delay", new NumberSetting("Landing Delay", 4.0F, 0.0F, 20.0F).step(1.0F));
@@ -53,7 +53,7 @@ public final class ElytraSwapModule extends ClientModule {
     private int groundTicks;
     private int settleTicks;
     private int storedIndex = -1;
-    private class_1792 storedItem;
+    private Item storedItem;
 
     public ElytraSwapModule() {
         super("elytra-swap", "Elytra Swap", "Swaps between your chestplate and elytra with one key.", ModuleCategory.MOVEMENT);
@@ -104,8 +104,8 @@ public final class ElytraSwapModule extends ClientModule {
     private void onPress(int pressed) {
         int bound = this.key.value();
         if (ModuleKeybinds.isBindable(bound) && pressed == bound) {
-            class_310 mc = class_310.method_1551();
-            if (mc.field_1755 == null && mc.field_1724 != null) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.currentScreen == null && mc.player != null) {
                 this.pending = true;
                 this.pendingTicks = 0;
             }
@@ -113,9 +113,9 @@ public final class ElytraSwapModule extends ClientModule {
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player == null || mc.field_1687 == null || mc.field_1761 == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null || mc.interactionManager == null) {
             this.reset();
         } else if (!this.pending) {
             if (this.armed) {
@@ -124,7 +124,7 @@ public final class ElytraSwapModule extends ClientModule {
         } else {
             String busy = this.busyReason(player);
             if (busy == null) {
-                if (mc.field_1755 != null || this.swap(mc, player)) {
+                if (mc.currentScreen != null || this.swap(mc, player)) {
                     this.pending = false;
                     return;
                 }
@@ -139,30 +139,30 @@ public final class ElytraSwapModule extends ClientModule {
         }
     }
 
-    private String busyReason(class_746 player) {
+    private String busyReason(ClientPlayerEntity player) {
         if (CombatMacroLock.heldByOther(this)) {
             return "another macro kept the inventory busy";
         } else if (AutoInvTotemModule.busy()) {
             return "the totem refill kept the inventory busy";
-        } else if (player.method_6115()) {
+        } else if (player.isUsingItem()) {
             return "you kept using an item";
         } else {
-            return ((AccessorLocalPlayer)player).anubis$lastSentInput().comp_3164() ? "you kept sneaking" : null;
+            return ((AccessorLocalPlayer)player).anubis$lastSentInput().sneak() ? "you kept sneaking" : null;
         }
     }
 
-    private void followFlight(class_310 mc, class_746 player) {
-        if (!this.swapBackOnLanding.get() || !player.method_6118(class_1304.field_6174).method_57826(class_9334.field_54197)) {
+    private void followFlight(MinecraftClient mc, ClientPlayerEntity player) {
+        if (!this.swapBackOnLanding.get() || !player.getEquippedStack(EquipmentSlot.CHEST).contains(DataComponentTypes.GLIDER)) {
             this.disarm();
-        } else if (player.method_6128()) {
+        } else if (player.isGliding()) {
             this.glided = true;
             this.groundTicks = 0;
         } else if (this.glided) {
-            if (!player.method_24828() && !player.method_5799()) {
+            if (!player.isOnGround() && !player.isTouchingWater()) {
                 this.groundTicks = 0;
             } else if (this.groundTicks++ >= this.landingDelay.getInt()) {
-                if (mc.field_1755 == null && inventoryReady(player) && this.busyReason(player) == null) {
-                    if (!isBound(player, player.method_6118(class_1304.field_6174))) {
+                if (mc.currentScreen == null && inventoryReady(player) && this.busyReason(player) == null) {
+                    if (!isBound(player, player.getEquippedStack(EquipmentSlot.CHEST))) {
                         int chestplate = this.chestplateToEquip(player);
                         if (chestplate == -1) {
                             ModuleChat.send(this, ModuleChat.body().danger("Can't swap back").text(", no ").name("chestplate").text(" left in your inventory"));
@@ -184,18 +184,18 @@ public final class ElytraSwapModule extends ClientModule {
         }
     }
 
-    private boolean swap(class_310 mc, class_746 player) {
-        if (player.method_7325()) {
+    private boolean swap(MinecraftClient mc, ClientPlayerEntity player) {
+        if (player.isSpectator()) {
             return true;
         } else if (!inventoryReady(player)) {
             ModuleChat.send(this, ModuleChat.body().warn("Swap skipped").text(", close the open container first"));
             return true;
         } else {
-            class_1799 worn = player.method_6118(class_1304.field_6174);
+            ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
             if (isBound(player, worn)) {
                 ModuleChat.send(this, ModuleChat.body().danger("Can't swap").text(", your chest piece has ").name("Curse of Binding"));
                 return true;
-            } else if (worn.method_57826(class_9334.field_54197)) {
+            } else if (worn.contains(DataComponentTypes.GLIDER)) {
                 int chestplate = this.chestplateToEquip(player);
                 if (chestplate == -1) {
                     ModuleChat.send(this, ModuleChat.body().danger("Can't swap").text(", no ").name("chestplate").text(" in your inventory"));
@@ -221,7 +221,7 @@ public final class ElytraSwapModule extends ClientModule {
                     InputControl.idle();
                     return false;
                 } else {
-                    class_1792 takenOff = isChestplate(worn) ? worn.method_7909() : null;
+                    Item takenOff = isChestplate(worn) ? worn.getItem() : null;
                     if (!equip(mc, player, elytra)) {
                         ModuleChat.send(this, SWAP_FAILED);
                         return true;
@@ -240,10 +240,10 @@ public final class ElytraSwapModule extends ClientModule {
         }
     }
 
-    private int chestplateToEquip(class_746 player) {
+    private int chestplateToEquip(ClientPlayerEntity player) {
         if (this.storedIndex >= 0 && this.storedItem != null) {
-            class_1799 stored = player.method_31548().method_5438(this.storedIndex);
-            if (stored.method_31574(this.storedItem) && !isBound(player, stored)) {
+            ItemStack stored = player.getInventory().getStack(this.storedIndex);
+            if (stored.isOf(this.storedItem) && !isBound(player, stored)) {
                 return this.storedIndex;
             }
         }
@@ -251,35 +251,35 @@ public final class ElytraSwapModule extends ClientModule {
         return findBestChestplate(player);
     }
 
-    private static boolean equip(class_310 mc, class_746 player, int index) {
-        class_1792 item = player.method_31548().method_5438(index).method_7909();
-        ((AccessorElytraFlyMultiPlayerGameMode)mc.field_1761).anubis$elytraFlySyncSelected();
-        if (!class_1661.method_7380(index) && index != 40) {
+    private static boolean equip(MinecraftClient mc, ClientPlayerEntity player, int index) {
+        Item item = player.getInventory().getStack(index).getItem();
+        ((AccessorElytraFlyMultiPlayerGameMode)mc.interactionManager).anubis$elytraFlySyncSelected();
+        if (!PlayerInventory.isValidHotbarIndex(index) && index != 40) {
             ElytraFlyInventory.moveToChest(index);
         } else {
-            mc.field_1761.method_2906(player.field_7498.field_7763, 6, index, class_1713.field_7791, player);
+            mc.interactionManager.clickSlot(player.playerScreenHandler.syncId, 6, index, SlotActionType.SWAP, player);
         }
 
-        player.field_3944.method_52787(new class_2815(0));
-        return player.method_6118(class_1304.field_6174).method_31574(item);
+        player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(0));
+        return player.getEquippedStack(EquipmentSlot.CHEST).isOf(item);
     }
 
-    private static boolean inventoryReady(class_746 player) {
-        return player.field_7512 == player.field_7498 && player.field_7512.method_34255().method_7960();
+    private static boolean inventoryReady(ClientPlayerEntity player) {
+        return player.currentScreenHandler == player.playerScreenHandler && player.currentScreenHandler.getCursorStack().isEmpty();
     }
 
-    private static boolean isBound(class_746 player, class_1799 stack) {
-        return !player.method_68878() && class_1890.method_60142(stack, class_9701.field_51656);
+    private static boolean isBound(ClientPlayerEntity player, ItemStack stack) {
+        return !player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(stack, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE);
     }
 
-    private static int findElytra(class_746 player) {
-        class_1661 inventory = player.method_31548();
+    private static int findElytra(ClientPlayerEntity player) {
+        PlayerInventory inventory = player.getInventory();
         int best = -1;
         int bestLeft = -1;
 
         for (int index : SOURCE_INDICES) {
-            class_1799 stack = inventory.method_5438(index);
-            if (class_1309.method_63624(stack, class_1304.field_6174) && !isBound(player, stack)) {
+            ItemStack stack = inventory.getStack(index);
+            if (LivingEntity.canGlideWith(stack, EquipmentSlot.CHEST) && !isBound(player, stack)) {
                 int left = durabilityLeft(stack);
                 if (left > bestLeft) {
                     best = index;
@@ -291,14 +291,14 @@ public final class ElytraSwapModule extends ClientModule {
         return best;
     }
 
-    private static int findBestChestplate(class_746 player) {
-        class_1661 inventory = player.method_31548();
+    private static int findBestChestplate(ClientPlayerEntity player) {
+        PlayerInventory inventory = player.getInventory();
         int best = -1;
         double bestScore = -1.0;
         int bestLeft = -1;
 
         for (int index : SOURCE_INDICES) {
-            class_1799 stack = inventory.method_5438(index);
+            ItemStack stack = inventory.getStack(index);
             if (isChestplate(stack) && !isBound(player, stack)) {
                 double score = armorScore(stack);
                 int left = durabilityLeft(stack);
@@ -313,23 +313,23 @@ public final class ElytraSwapModule extends ClientModule {
         return best;
     }
 
-    private static boolean isChestplate(class_1799 stack) {
-        if (!stack.method_7960() && !stack.method_57826(class_9334.field_54197)) {
-            class_10192 equippable = (class_10192)stack.method_58694(class_9334.field_54196);
-            return equippable != null && equippable.comp_3174() == class_1304.field_6174;
+    private static boolean isChestplate(ItemStack stack) {
+        if (!stack.isEmpty() && !stack.contains(DataComponentTypes.GLIDER)) {
+            EquippableComponent equippable = (EquippableComponent)stack.get(DataComponentTypes.EQUIPPABLE);
+            return equippable != null && equippable.slot() == EquipmentSlot.CHEST;
         } else {
             return false;
         }
     }
 
-    private static double armorScore(class_1799 stack) {
-        class_9285 modifiers = (class_9285)stack.method_58695(class_9334.field_49636, class_9285.field_49326);
-        return modifiers.method_57481(class_5134.field_23724, 0.0, class_1304.field_6174)
-            + modifiers.method_57481(class_5134.field_23725, 0.0, class_1304.field_6174);
+    private static double armorScore(ItemStack stack) {
+        AttributeModifiersComponent modifiers = (AttributeModifiersComponent)stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
+        return modifiers.applyOperations(EntityAttributes.ARMOR, 0.0, EquipmentSlot.CHEST)
+            + modifiers.applyOperations(EntityAttributes.ARMOR_TOUGHNESS, 0.0, EquipmentSlot.CHEST);
     }
 
-    private static int durabilityLeft(class_1799 stack) {
-        return stack.method_7963() ? stack.method_7936() - stack.method_7919() : Integer.MAX_VALUE;
+    private static int durabilityLeft(ItemStack stack) {
+        return stack.isDamageable() ? stack.getMaxDamage() - stack.getDamage() : Integer.MAX_VALUE;
     }
 
     private static int[] sourceIndices() {

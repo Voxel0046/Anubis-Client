@@ -4,52 +4,50 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10444;
-import net.minecraft.class_1799;
-import net.minecraft.class_310;
-import net.minecraft.class_811;
-import net.minecraft.class_10444.class_10445;
-import net.minecraft.class_10444.class_10446;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
-public final class ItemLook extends class_10444 {
+public final class ItemLook extends ItemRenderState {
     public final List<Object> identity = new ArrayList<>();
-    private final List<class_10446> layers = new ArrayList<>();
+    private final List<LayerRenderState> layers = new ArrayList<>();
 
-    public void method_65605() {
-        super.method_65605();
+    public void clear() {
+        super.clear();
         this.identity.clear();
         this.layers.clear();
     }
 
-    public class_10446 method_65601() {
-        class_10446 layer = super.method_65601();
+    public LayerRenderState newLayer() {
+        LayerRenderState layer = super.newLayer();
         this.layers.add(layer);
         return layer;
     }
 
-    public void method_70946(Object element) {
-        if (!(element instanceof class_10445)) {
+    public void addModelKey(Object element) {
+        if (!(element instanceof Glint)) {
             this.identity.add(element);
         }
     }
 
-    public boolean resolve(class_1799 stack) {
-        class_310 mc = class_310.method_1551();
+    public boolean resolve(ItemStack stack) {
+        MinecraftClient mc = MinecraftClient.getInstance();
 
         try {
-            mc.method_65386().method_65598(this, stack, class_811.field_4317, mc.field_1687, mc.field_1724, 0);
-        } catch (RuntimeException var5) {
-            this.method_65605();
+            mc.getItemModelManager().clearAndUpdate(this, stack, ItemDisplayContext.GUI, mc.world, mc.player, 0);
+        } catch (RuntimeException ignored) {
+            this.clear();
             return false;
         }
 
-        for (class_10446 layer : this.layers) {
-            layer.method_65615(class_10445.field_55341);
+        for (LayerRenderState layer : this.layers) {
+            layer.setGlint(Glint.NONE);
         }
 
         if (this.identity.isEmpty()) {
-            this.identity.add(stack.method_7909());
+            this.identity.add(stack.getItem());
         }
 
         return true;

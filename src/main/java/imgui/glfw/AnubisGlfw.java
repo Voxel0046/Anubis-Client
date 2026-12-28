@@ -54,12 +54,12 @@ public class AnubisGlfw extends ImGuiImplGlfw {
                 this.charModsWindow = window;
                 this.usingCharMods = true;
                 System.err.println("[Anubis ImGui] Android text input: Minecraft character-with-modifiers channel enabled");
-            } catch (LinkageError var4) {
+            } catch (LinkageError e) {
                 this.ownedCharMods.free();
                 this.ownedCharMods = null;
                 System.err
                     .println(
-                        "[Anubis ImGui] Character-with-modifiers callback unavailable; keeping regular character input: " + var4.getClass().getSimpleName()
+                        "[Anubis ImGui] Character-with-modifiers callback unavailable; keeping regular character input: " + e.getClass().getSimpleName()
                     );
             }
         }

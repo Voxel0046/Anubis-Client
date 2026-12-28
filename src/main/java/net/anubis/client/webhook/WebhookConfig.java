@@ -28,7 +28,7 @@ public record WebhookConfig(String url, String username, String avatarUrl) {
             URI uri = new URI(url);
             String scheme = uri.getScheme();
             return uri.getHost() != null && ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme));
-        } catch (URISyntaxException var3) {
+        } catch (URISyntaxException ignored) {
             return false;
         }
     }

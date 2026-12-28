@@ -47,15 +47,15 @@ public final class SessionWorker<T> implements AutoCloseable {
 
             try {
                 apply.accept(completed.get());
-            } catch (InterruptedException var6) {
+            } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
-            } catch (ExecutionException var7) {
-                if (var7.getCause() instanceof Error fatal) {
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof Error fatal) {
                     throw fatal;
                 }
 
-                throw new IllegalStateException("Snapshot worker failed", var7.getCause());
-            } catch (CancellationException var8) {
+                throw new IllegalStateException("Snapshot worker failed", e.getCause());
+            } catch (CancellationException ignored) {
             }
         }
     }

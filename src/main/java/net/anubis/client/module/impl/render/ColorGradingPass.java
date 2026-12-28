@@ -11,19 +11,19 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.vertex.VertexFormat.class_5596;
+import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 import java.util.function.Supplier;
 import net.anubis.client.util.MobilePerformance;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10789;
-import net.minecraft.class_276;
-import net.minecraft.class_290;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_6367;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.gl.UniformType;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.util.Identifier;
 import org.lwjgl.BufferUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,21 +32,21 @@ import org.slf4j.LoggerFactory;
 final class ColorGradingPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Anubis");
     private static final RenderPipeline PIPELINE = RenderPipeline.builder(new Snippet[0])
-        .withLocation(class_2960.method_60655("anubis", "pipeline/color_grading"))
+        .withLocation(Identifier.of("anubis", "pipeline/color_grading"))
         .withVertexShader("core/screenquad")
-        .withFragmentShader(class_2960.method_60655("anubis", "core/color_grading"))
+        .withFragmentShader(Identifier.of("anubis", "core/color_grading"))
         .withSampler("InSampler")
-        .withUniform("ColorGradingConfig", class_10789.field_60031)
+        .withUniform("ColorGradingConfig", UniformType.UNIFORM_BUFFER)
         .withoutBlend()
         .withColorWrite(true, false)
         .withDepthWrite(false)
         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-        .withVertexFormat(class_290.field_60033, class_5596.field_27379)
+        .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
         .build();
     private static final Supplier<String> PASS_LABEL = () -> "Anubis color grading";
     private static final Supplier<String> CONFIG_LABEL = () -> "Anubis color grading config";
     private static final int CONFIG_SIZE = 32;
-    private static class_6367 copy;
+    private static SimpleFramebuffer copy;
     private static GpuBuffer config;
     private static GpuBufferSlice configSlice;
     private static ByteBuffer configData;
@@ -59,49 +59,49 @@ final class ColorGradingPass {
         if (MobilePerformance.active() && vibrance == 0.0F && contrast == 1.0F && exposure == 1.0F && warmth == 0.0F && vignette == 0.0F) {
             release();
         } else {
-            class_310 mc = class_310.method_1551();
-            class_276 main = mc.method_1522();
-            GpuTexture mainColor = main.method_30277();
+            MinecraftClient mc = MinecraftClient.getInstance();
+            Framebuffer main = mc.getFramebuffer();
+            GpuTexture mainColor = main.getColorAttachment();
             if (worldRendered
-                && mc.field_1687 != null
-                && mc.method_53466()
-                && !mc.field_1773.method_35765()
+                && mc.world != null
+                && mc.isFinishedLoading()
+                && !mc.gameRenderer.isRenderingPanorama()
                 && mainColor != null
-                && main.field_1482 > 0
-                && main.field_1481 > 0) {
+                && main.textureWidth > 0
+                && main.textureHeight > 0) {
                 if (copy == null) {
-                    allocate(main.field_1482, main.field_1481);
-                } else if (copy.field_1482 != main.field_1482 || copy.field_1481 != main.field_1481) {
-                    copy.method_1234(main.field_1482, main.field_1481);
+                    allocate(main.textureWidth, main.textureHeight);
+                } else if (copy.textureWidth != main.textureWidth || copy.textureHeight != main.textureHeight) {
+                    copy.resize(main.textureWidth, main.textureHeight);
                 }
 
                 GpuDevice device = RenderSystem.getDevice();
                 if (shaderReady(device)) {
                     CommandEncoder encoder = device.createCommandEncoder();
-                    encoder.copyTextureToTexture(mainColor, copy.method_30277(), 0, 0, 0, 0, 0, main.field_1482, main.field_1481);
+                    encoder.copyTextureToTexture(mainColor, copy.getColorAttachment(), 0, 0, 0, 0, 0, main.textureWidth, main.textureHeight);
                     configData.putFloat(0, vibrance);
                     configData.putFloat(4, contrast);
                     configData.putFloat(8, exposure);
                     configData.putFloat(12, warmth);
                     configData.putFloat(16, vignette);
                     encoder.writeToBuffer(configSlice, configData);
-                    RenderPass pass = encoder.createRenderPass(PASS_LABEL, main.method_71639(), OptionalInt.empty());
+                    RenderPass pass = encoder.createRenderPass(PASS_LABEL, main.getColorAttachmentView(), OptionalInt.empty());
 
                     try {
                         pass.setPipeline(PIPELINE);
                         pass.setUniform("ColorGradingConfig", configSlice);
-                        pass.bindTexture("InSampler", copy.method_71639(), RenderSystem.getSamplerCache().method_75294(FilterMode.NEAREST));
+                        pass.bindTexture("InSampler", copy.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
                         pass.draw(0, 3);
-                    } catch (Throwable var15) {
+                    } catch (Throwable e) {
                         if (pass != null) {
                             try {
                                 pass.close();
-                            } catch (Throwable var14) {
-                                var15.addSuppressed(var14);
+                            } catch (Throwable suppressed) {
+                                e.addSuppressed(suppressed);
                             }
                         }
 
-                        throw var15;
+                        throw e;
                     }
 
                     if (pass != null) {
@@ -127,7 +127,7 @@ final class ColorGradingPass {
     }
 
     private static void allocate(int width, int height) {
-        copy = new class_6367("Anubis color grading copy", width, height, false);
+        copy = new SimpleFramebuffer("Anubis color grading copy", width, height, false);
         config = RenderSystem.getDevice().createBuffer(CONFIG_LABEL, 136, 32L);
         configSlice = config.slice();
         configData = BufferUtils.createByteBuffer(32);
@@ -135,7 +135,7 @@ final class ColorGradingPass {
 
     static void release() {
         if (copy != null) {
-            copy.method_1238();
+            copy.delete();
             copy = null;
         }
 

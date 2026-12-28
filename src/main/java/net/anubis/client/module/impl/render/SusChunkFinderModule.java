@@ -29,24 +29,24 @@ import net.anubis.client.util.GeodeGlowScan;
 import net.anubis.client.util.LevelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1923;
-import net.minecraft.class_1944;
-import net.minecraft.class_2246;
-import net.minecraft.class_2248;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_2672;
-import net.minecraft.class_2676;
-import net.minecraft.class_2680;
-import net.minecraft.class_2741;
-import net.minecraft.class_2818;
-import net.minecraft.class_2826;
-import net.minecraft.class_310;
-import net.minecraft.class_5543;
-import net.minecraft.class_634;
-import net.minecraft.class_638;
-import net.minecraft.class_9848;
-import net.minecraft.class_2338.class_2339;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.BuddingAmethystBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos.Mutable;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ColorHelper;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.LightType;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
 
 @Environment(EnvType.CLIENT)
 public final class SusChunkFinderModule extends ClientModule {
@@ -65,7 +65,7 @@ public final class SusChunkFinderModule extends ClientModule {
     private static final int GEODE_SETTLE_TICKS = 40;
     private static final int GEODE_CELL_SHIFT = 2;
     private static final int TORCH_LIGHT = 14;
-    private static final class_2350[] SIDES = class_2350.values();
+    private static final Direction[] SIDES = Direction.values();
     private final ModeSetting method = this.addSetting("method", new ModeSetting("Method", "Classic", "Classic", "ANBS+ Scan"));
     private final NumberSetting spreadRadius = this.addSetting("spread-radius", new NumberSetting("Simulation Distance", 5.0F, 2.0F, 16.0F).step(1.0F));
     private final NumberSetting sensitivity = this.addSetting("packet-sensitivity", new NumberSetting("Sensitivity", 6.0F, 1.0F, 20.0F).step(1.0F));
@@ -89,7 +89,7 @@ public final class SusChunkFinderModule extends ClientModule {
     private Long2IntOpenHashMap visible = new Long2IntOpenHashMap();
     private boolean visibleDirty = true;
     private int visibleAge;
-    private class_638 lastLevel;
+    private ClientWorld lastLevel;
     private int appliedRadius;
     private final Long2ObjectOpenHashMap<SusChunkFinderModule.GeodeSlice> geodeSlices = new Long2ObjectOpenHashMap();
     private final Long2IntOpenHashMap geodeWaiting = new Long2IntOpenHashMap();
@@ -123,7 +123,7 @@ public final class SusChunkFinderModule extends ClientModule {
     @Override
     protected void onEnable() {
         this.clearAll();
-        this.lastLevel = class_310.method_1551().field_1687;
+        this.lastLevel = MinecraftClient.getInstance().world;
         this.queueLoadedChunks();
     }
 
@@ -159,15 +159,15 @@ public final class SusChunkFinderModule extends ClientModule {
     }
 
     private void queueLoadedChunks() {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 != null && mc.field_1724 != null) {
-            int radius = (Integer)mc.field_1690.method_42503().method_41753() + 1;
-            class_1923 center = mc.field_1724.method_31476();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null && mc.player != null) {
+            int radius = (Integer)mc.options.getViewDistance().getValue() + 1;
+            ChunkPos center = mc.player.getChunkPos();
 
-            for (int x = center.field_9181 - radius; x <= center.field_9181 + radius; x++) {
-                for (int z = center.field_9180 - radius; z <= center.field_9180 + radius; z++) {
-                    if (LevelUtil.isLoaded(mc.field_1687, x, z)) {
-                        this.enqueue(class_1923.method_8331(x, z));
+            for (int x = center.x - radius; x <= center.x + radius; x++) {
+                for (int z = center.z - radius; z <= center.z + radius; z++) {
+                    if (LevelUtil.isLoaded(mc.world, x, z)) {
+                        this.enqueue(ChunkPos.toLong(x, z));
                     }
                 }
             }
@@ -182,17 +182,17 @@ public final class SusChunkFinderModule extends ClientModule {
 
     @EventHandler
     public void onPacketApplied(PacketAppliedEvent event) {
-        if (event.packet instanceof class_2672 chunk) {
-            this.enqueue(class_1923.method_8331(chunk.method_11523(), chunk.method_11524()));
-        } else if (event.packet instanceof class_2676 light && this.method.is("ANBS+ Scan")) {
-            this.enqueue(class_1923.method_8331(light.method_11558(), light.method_11554()));
+        if (event.packet instanceof ChunkDataS2CPacket chunk) {
+            this.enqueue(ChunkPos.toLong(chunk.getChunkX(), chunk.getChunkZ()));
+        } else if (event.packet instanceof LightUpdateS2CPacket light && this.method.is("ANBS+ Scan")) {
+            this.enqueue(ChunkPos.toLong(light.getChunkX(), light.getChunkZ()));
         }
     }
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_638 level = mc.field_1687;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientWorld level = mc.world;
         if (level != this.lastLevel) {
             this.clearAll();
             this.lastLevel = level;
@@ -211,10 +211,10 @@ public final class SusChunkFinderModule extends ClientModule {
             while (!this.queue.isEmpty() && System.nanoTime() < deadline) {
                 long key = this.queue.dequeueLong();
                 this.queued.remove(key);
-                int cx = class_1923.method_8325(key);
-                int cz = class_1923.method_8332(key);
+                int cx = ChunkPos.getPackedX(key);
+                int cz = ChunkPos.getPackedZ(key);
                 if (LevelUtil.isLoaded(level, cx, cz)) {
-                    this.updateChunk(key, level.method_8497(cx, cz), level);
+                    this.updateChunk(key, level.getChunk(cx, cz), level);
                     this.scannedChunks.add(key);
                     this.visibleDirty = true;
                 }
@@ -233,10 +233,10 @@ public final class SusChunkFinderModule extends ClientModule {
         }
     }
 
-    private void updateChunk(long key, class_2818 chunk, class_638 level) {
+    private void updateChunk(long key, WorldChunk chunk, ClientWorld level) {
         int r = this.spreadRadius.getInt();
-        int cx = class_1923.method_8325(key);
-        int cz = class_1923.method_8332(key);
+        int cx = ChunkPos.getPackedX(key);
+        int cz = ChunkPos.getPackedZ(key);
         int oldHeat = this.chunkScore.getOrDefault(key, 0);
         boolean oldUngrown = this.chunkUngrown.getOrDefault(key, false);
         if (oldHeat > 0) {
@@ -267,7 +267,7 @@ public final class SusChunkFinderModule extends ClientModule {
     private static void forArea(int cx, int cz, int r, LongConsumer action) {
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
-                action.accept(class_1923.method_8331(cx + dx, cz + dz));
+                action.accept(ChunkPos.toLong(cx + dx, cz + dz));
             }
         }
     }
@@ -281,13 +281,13 @@ public final class SusChunkFinderModule extends ClientModule {
         }
     }
 
-    private static boolean hasBlocksInRange(class_2818 chunk, int minY, int maxY) {
-        class_2826[] sections = chunk.method_12006();
-        int minSectionY = chunk.method_32891();
+    private static boolean hasBlocksInRange(WorldChunk chunk, int minY, int maxY) {
+        ChunkSection[] sections = chunk.getSectionArray();
+        int minSectionY = chunk.getBottomSectionCoord();
 
         for (int i = 0; i < sections.length; i++) {
-            class_2826 section = sections[i];
-            if (section != null && !section.method_38292()) {
+            ChunkSection section = sections[i];
+            if (section != null && !section.isEmpty()) {
                 int baseY = minSectionY + i << 4;
                 if (baseY + 15 >= minY && baseY <= maxY) {
                     for (int y = 0; y < 16; y++) {
@@ -295,7 +295,7 @@ public final class SusChunkFinderModule extends ClientModule {
                         if (worldY >= minY && worldY <= maxY) {
                             for (int x = 0; x < 16; x++) {
                                 for (int z = 0; z < 16; z++) {
-                                    if (!section.method_12254(x, y, z).method_26215()) {
+                                    if (!section.getBlockState(x, y, z).isAir()) {
                                         return true;
                                     }
                                 }
@@ -309,44 +309,44 @@ public final class SusChunkFinderModule extends ClientModule {
         return false;
     }
 
-    private SusChunkFinderModule.ChunkScore scoreChunk(class_2818 chunk, class_638 level) {
+    private SusChunkFinderModule.ChunkScore scoreChunk(WorldChunk chunk, ClientWorld level) {
         if (this.method.is("ANBS+ Scan")) {
             return new SusChunkFinderModule.ChunkScore(this.glow.scan(level, chunk, null) / 12, false);
         } else {
-            class_2826[] sections = chunk.method_12006();
-            int minSectionY = chunk.method_32891();
-            class_1923 pos = chunk.method_12004();
+            ChunkSection[] sections = chunk.getSectionArray();
+            int minSectionY = chunk.getBottomSectionCoord();
+            ChunkPos pos = chunk.getPos();
             boolean paletteOnly = isDonutFolia();
             int grown = 0;
             int ungrown = 0;
             boolean sawBud = false;
             boolean sawCluster = false;
-            class_2339 cursor = new class_2339();
+            Mutable cursor = new Mutable();
 
             for (int i = 0; i < sections.length; i++) {
-                class_2826 section = sections[i];
-                if (section != null && !section.method_38292()) {
+                ChunkSection section = sections[i];
+                if (section != null && !section.isEmpty()) {
                     if (paletteOnly) {
-                        if (!sawBud && section.method_19523(SusChunkFinderModule::isBud)) {
+                        if (!sawBud && section.hasAny(SusChunkFinderModule::isBud)) {
                             sawBud = true;
                         }
 
-                        if (!sawCluster && section.method_19523(statex -> statex.method_27852(class_2246.field_27161))) {
+                        if (!sawCluster && section.hasAny(statex -> statex.isOf(Blocks.AMETHYST_CLUSTER))) {
                             sawCluster = true;
                         }
-                    } else if (section.method_19523(SusChunkFinderModule::isAmethystGrowth)) {
+                    } else if (section.hasAny(SusChunkFinderModule::isAmethystGrowth)) {
                         int baseY = minSectionY + i << 4;
 
                         for (int x = 0; x < 16; x++) {
                             for (int y = 0; y < 16; y++) {
                                 for (int z = 0; z < 16; z++) {
-                                    class_2680 state = section.method_12254(x, y, z);
-                                    if (state.method_27852(class_2246.field_27161)) {
+                                    BlockState state = section.getBlockState(x, y, z);
+                                    if (state.isOf(Blocks.AMETHYST_CLUSTER)) {
                                         grown++;
-                                    } else if (isBud(state) && state.method_28498(class_2741.field_12525)) {
-                                        class_2350 facing = (class_2350)state.method_11654(class_2741.field_12525);
-                                        cursor.method_10103(pos.method_8326() + x, baseY + y, pos.method_8328() + z).method_10098(facing.method_10153());
-                                        if (level.method_8320(cursor).method_27852(class_2246.field_27160)) {
+                                    } else if (isBud(state) && state.contains(Properties.FACING)) {
+                                        Direction facing = (Direction)state.get(Properties.FACING);
+                                        cursor.set(pos.getStartX() + x, baseY + y, pos.getStartZ() + z).move(facing.getOpposite());
+                                        if (level.getBlockState(cursor).isOf(Blocks.BUDDING_AMETHYST)) {
                                             ungrown++;
                                         } else {
                                             grown++;
@@ -371,19 +371,19 @@ public final class SusChunkFinderModule extends ClientModule {
         }
     }
 
-    private void collectGeode(long key, class_2818 chunk, class_638 level) {
+    private void collectGeode(long key, WorldChunk chunk, ClientWorld level) {
         this.geodeScanTicks.put(key, this.ticks);
         if (this.geodeSlices.remove(key) != null) {
             this.geodeClustersDirty = true;
         }
 
         this.geodeWaiting.remove(key);
-        int cx = class_1923.method_8325(key);
-        int cz = class_1923.method_8332(key);
+        int cx = ChunkPos.getPackedX(key);
+        int cz = ChunkPos.getPackedZ(key);
 
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                long near = class_1923.method_8331(cx + dx, cz + dz);
+                long near = ChunkPos.toLong(cx + dx, cz + dz);
                 if ((dx != 0 || dz != 0) && (this.geodeWaiting.get(near) & waitBit(-dx, -dz)) != 0) {
                     this.enqueue(near);
                 }
@@ -391,13 +391,13 @@ public final class SusChunkFinderModule extends ClientModule {
         }
 
         if (LevelUtil.isOverworld(level)) {
-            class_2826[] sections = chunk.method_12006();
-            int minSectionY = chunk.method_32891();
+            ChunkSection[] sections = chunk.getSectionArray();
+            int minSectionY = chunk.getBottomSectionCoord();
             int minX = cx << 4;
             int minZ = cz << 4;
             LongArrayList lining = new LongArrayList();
             LongArrayList budding = new LongArrayList();
-            class_2339 cursor = new class_2339();
+            Mutable cursor = new Mutable();
             int waiting = 0;
 
             for (int i = 0; i < sections.length; i++) {
@@ -406,12 +406,12 @@ public final class SusChunkFinderModule extends ClientModule {
                     break;
                 }
 
-                class_2826 section = sections[i];
-                if (section != null && !section.method_38292() && section.method_19523(SusChunkFinderModule::isLining)) {
+                ChunkSection section = sections[i];
+                if (section != null && !section.isEmpty() && section.hasAny(SusChunkFinderModule::isLining)) {
                     for (int y = 0; y < 16; y++) {
                         for (int z = 0; z < 16; z++) {
                             for (int x = 0; x < 16; x++) {
-                                class_2680 state = section.method_12254(x, y, z);
+                                BlockState state = section.getBlockState(x, y, z);
                                 if (isLining(state)) {
                                     int wx = minX + x;
                                     int wy = baseY + y;
@@ -419,19 +419,19 @@ public final class SusChunkFinderModule extends ClientModule {
                                     boolean exposed = false;
                                     int missing = 0;
 
-                                    for (class_2350 side : SIDES) {
-                                        int nx = wx + side.method_10148();
-                                        int ny = wy + side.method_10164();
-                                        int nz = wz + side.method_10165();
-                                        if (!level.method_31601(ny)) {
+                                    for (Direction side : SIDES) {
+                                        int nx = wx + side.getOffsetX();
+                                        int ny = wy + side.getOffsetY();
+                                        int nz = wz + side.getOffsetZ();
+                                        if (!level.isOutOfHeightLimit(ny)) {
                                             int ncx = nx >> 4;
                                             int ncz = nz >> 4;
                                             boolean inside = ncx == cx && ncz == cz;
                                             if (!inside && !LevelUtil.isLoaded(level, ncx, ncz)) {
                                                 missing |= waitBit(ncx - cx, ncz - cz);
                                             } else {
-                                                cursor.method_10103(nx, ny, nz);
-                                                if (isOpen(inside ? chunk.method_8320(cursor) : level.method_8320(cursor))) {
+                                                cursor.set(nx, ny, nz);
+                                                if (isOpen(inside ? chunk.getBlockState(cursor) : level.getBlockState(cursor))) {
                                                     exposed = true;
                                                     break;
                                                 }
@@ -442,9 +442,9 @@ public final class SusChunkFinderModule extends ClientModule {
                                     if (!exposed) {
                                         waiting |= missing;
                                     } else {
-                                        long packed = class_2338.method_10064(wx, wy, wz);
+                                        long packed = BlockPos.asLong(wx, wy, wz);
                                         lining.add(packed);
-                                        if (state.method_27852(class_2246.field_27160)) {
+                                        if (state.isOf(Blocks.BUDDING_AMETHYST)) {
                                             budding.add(packed);
                                         }
                                     }
@@ -470,13 +470,13 @@ public final class SusChunkFinderModule extends ClientModule {
         return 1 << (dx + 1) * 3 + dz + 1;
     }
 
-    private LongOpenHashSet computeMined(class_638 level) {
-        if (this.geodeSlices.keySet().removeIf(key -> !LevelUtil.isLoaded(level, class_1923.method_8325(key), class_1923.method_8332(key)))) {
+    private LongOpenHashSet computeMined(ClientWorld level) {
+        if (this.geodeSlices.keySet().removeIf(key -> !LevelUtil.isLoaded(level, ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key)))) {
             this.geodeClustersDirty = true;
         }
 
-        this.geodeWaiting.keySet().removeIf(key -> !LevelUtil.isLoaded(level, class_1923.method_8325(key), class_1923.method_8332(key)));
-        this.geodeScanTicks.keySet().removeIf(key -> !LevelUtil.isLoaded(level, class_1923.method_8325(key), class_1923.method_8332(key)));
+        this.geodeWaiting.keySet().removeIf(key -> !LevelUtil.isLoaded(level, ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key)));
+        this.geodeScanTicks.keySet().removeIf(key -> !LevelUtil.isLoaded(level, ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key)));
         if (this.geodeClustersDirty) {
             this.geodeClusters = this.clusterGeodes();
             this.geodeClustersDirty = false;
@@ -503,8 +503,8 @@ public final class SusChunkFinderModule extends ClientModule {
             SusChunkFinderModule.GeodeSlice slice = (SusChunkFinderModule.GeodeSlice)clusters.next();
 
             for (long packed : slice.lining()) {
-                long cell = class_2338.method_10064(
-                    class_2338.method_10061(packed) >> 2, class_2338.method_10071(packed) >> 2, class_2338.method_10083(packed) >> 2
+                long cell = BlockPos.asLong(
+                    BlockPos.unpackLongX(packed) >> 2, BlockPos.unpackLongY(packed) >> 2, BlockPos.unpackLongZ(packed) >> 2
                 );
                 LongArrayList members = (LongArrayList)cells.get(cell);
                 if (members == null) {
@@ -522,10 +522,10 @@ public final class SusChunkFinderModule extends ClientModule {
         List<SusChunkFinderModule.GeodeCluster> clustersx = new ArrayList<>();
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue frontier = new LongArrayFIFOQueue();
-        LongIterator var25 = cells.keySet().iterator();
+        LongIterator longIterator = cells.keySet().iterator();
 
-        while (var25.hasNext()) {
-            long start = (Long)var25.next();
+        while (longIterator.hasNext()) {
+            long start = (Long)longIterator.next();
             if (seen.add(start)) {
                 LongArrayList lining = new LongArrayList();
                 frontier.enqueue(start);
@@ -533,14 +533,14 @@ public final class SusChunkFinderModule extends ClientModule {
                 while (!frontier.isEmpty()) {
                     long cell = frontier.dequeueLong();
                     lining.addAll((LongList)cells.get(cell));
-                    int x = class_2338.method_10061(cell);
-                    int y = class_2338.method_10071(cell);
-                    int z = class_2338.method_10083(cell);
+                    int x = BlockPos.unpackLongX(cell);
+                    int y = BlockPos.unpackLongY(cell);
+                    int z = BlockPos.unpackLongZ(cell);
 
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dy = -1; dy <= 1; dy++) {
                             for (int dz = -1; dz <= 1; dz++) {
-                                long next = class_2338.method_10064(x + dx, y + dy, z + dz);
+                                long next = BlockPos.asLong(x + dx, y + dy, z + dz);
                                 if (cells.containsKey(next) && seen.add(next)) {
                                     frontier.enqueue(next);
                                 }
@@ -570,8 +570,8 @@ public final class SusChunkFinderModule extends ClientModule {
                 count++;
             }
 
-            int x = class_2338.method_10061(packed);
-            int z = class_2338.method_10083(packed);
+            int x = BlockPos.unpackLongX(packed);
+            int z = BlockPos.unpackLongZ(packed);
             minX = Math.min(minX, x);
             minZ = Math.min(minZ, z);
             maxX = Math.max(maxX, x);
@@ -582,13 +582,13 @@ public final class SusChunkFinderModule extends ClientModule {
 
         int centerX = (int)Math.floorDiv(sumX, lining.length);
         int centerZ = (int)Math.floorDiv(sumZ, lining.length);
-        return new SusChunkFinderModule.GeodeCluster(lining, count, minX, minZ, maxX, maxZ, class_1923.method_8331(centerX >> 4, centerZ >> 4));
+        return new SusChunkFinderModule.GeodeCluster(lining, count, minX, minZ, maxX, maxZ, ChunkPos.toLong(centerX >> 4, centerZ >> 4));
     }
 
-    private boolean settled(class_638 level, SusChunkFinderModule.GeodeCluster cluster) {
+    private boolean settled(ClientWorld level, SusChunkFinderModule.GeodeCluster cluster) {
         for (int cx = cluster.minX() - 1 >> 4; cx <= cluster.maxX() + 1 >> 4; cx++) {
             for (int cz = cluster.minZ() - 1 >> 4; cz <= cluster.maxZ() + 1 >> 4; cz++) {
-                long key = class_1923.method_8331(cx, cz);
+                long key = ChunkPos.toLong(cx, cz);
                 if (!LevelUtil.isLoaded(level, cx, cz) || !this.geodeScanTicks.containsKey(key)) {
                     return false;
                 }
@@ -602,22 +602,22 @@ public final class SusChunkFinderModule extends ClientModule {
         return true;
     }
 
-    private static boolean unlit(class_638 level, long[] lining) {
-        class_2339 cursor = new class_2339();
+    private static boolean unlit(ClientWorld level, long[] lining) {
+        Mutable cursor = new Mutable();
         Long2IntOpenHashMap peaks = new Long2IntOpenHashMap();
 
         for (long packed : lining) {
-            int x = class_2338.method_10061(packed);
-            int y = class_2338.method_10071(packed);
-            int z = class_2338.method_10083(packed);
+            int x = BlockPos.unpackLongX(packed);
+            int y = BlockPos.unpackLongY(packed);
+            int z = BlockPos.unpackLongZ(packed);
 
-            for (class_2350 side : SIDES) {
-                cursor.method_10103(x + side.method_10148(), y + side.method_10164(), z + side.method_10165());
-                if (isAmethystGrowth(level.method_8320(cursor))) {
+            for (Direction side : SIDES) {
+                cursor.set(x + side.getOffsetX(), y + side.getOffsetY(), z + side.getOffsetZ());
+                if (isAmethystGrowth(level.getBlockState(cursor))) {
                     return false;
                 }
 
-                int light = level.method_8314(class_1944.field_9282, cursor);
+                int light = level.getLightLevel(LightType.BLOCK, cursor);
                 if (light > 0 && sourceLight(level, cursor, light, peaks) != 14) {
                     return false;
                 }
@@ -627,25 +627,25 @@ public final class SusChunkFinderModule extends ClientModule {
         return true;
     }
 
-    private static int sourceLight(class_638 level, class_2338 start, int light, Long2IntOpenHashMap peaks) {
+    private static int sourceLight(ClientWorld level, BlockPos start, int light, Long2IntOpenHashMap peaks) {
         LongArrayList path = new LongArrayList();
-        class_2339 at = start.method_25503();
-        class_2339 probe = new class_2339();
+        Mutable at = start.mutableCopy();
+        Mutable probe = new Mutable();
 
         int peak;
         while (true) {
-            long key = at.method_10063();
+            long key = at.asLong();
             if (peaks.containsKey(key)) {
                 peak = peaks.get(key);
                 break;
             }
 
             path.add(key);
-            class_2350 uphill = null;
+            Direction uphill = null;
             int best = light;
 
-            for (class_2350 side : SIDES) {
-                int value = level.method_8314(class_1944.field_9282, probe.method_25505(at, side));
+            for (Direction side : SIDES) {
+                int value = level.getLightLevel(LightType.BLOCK, probe.set(at, side));
                 if (value > best) {
                     best = value;
                     uphill = side;
@@ -657,7 +657,7 @@ public final class SusChunkFinderModule extends ClientModule {
                 break;
             }
 
-            at.method_10098(uphill);
+            at.move(uphill);
             light = best;
         }
 
@@ -668,34 +668,34 @@ public final class SusChunkFinderModule extends ClientModule {
         return peak;
     }
 
-    private static boolean isLining(class_2680 state) {
-        return state.method_27852(class_2246.field_27159) || state.method_27852(class_2246.field_27160);
+    private static boolean isLining(BlockState state) {
+        return state.isOf(Blocks.AMETHYST_BLOCK) || state.isOf(Blocks.BUDDING_AMETHYST);
     }
 
-    private static boolean isOpen(class_2680 state) {
-        return class_5543.method_31626(state) || isAmethystGrowth(state);
+    private static boolean isOpen(BlockState state) {
+        return BuddingAmethystBlock.canGrowIn(state) || isAmethystGrowth(state);
     }
 
-    private static boolean isBud(class_2680 state) {
-        class_2248 block = state.method_26204();
-        return block == class_2246.field_27164 || block == class_2246.field_27163 || block == class_2246.field_27162;
+    private static boolean isBud(BlockState state) {
+        Block block = state.getBlock();
+        return block == Blocks.SMALL_AMETHYST_BUD || block == Blocks.MEDIUM_AMETHYST_BUD || block == Blocks.LARGE_AMETHYST_BUD;
     }
 
-    private static boolean isAmethystGrowth(class_2680 state) {
-        return state.method_27852(class_2246.field_27161) || isBud(state);
+    private static boolean isAmethystGrowth(BlockState state) {
+        return state.isOf(Blocks.AMETHYST_CLUSTER) || isBud(state);
     }
 
     private static boolean isDonutFolia() {
-        class_634 connection = class_310.method_1551().method_1562();
+        ClientPlayNetworkHandler connection = MinecraftClient.getInstance().getNetworkHandler();
         if (connection == null) {
             return false;
         } else {
-            String brand = connection.method_52790();
+            String brand = connection.getBrand();
             return brand != null && brand.contains("DonutFolia");
         }
     }
 
-    private Long2IntOpenHashMap computeVisible(class_638 level) {
+    private Long2IntOpenHashMap computeVisible(ClientWorld level) {
         Long2IntOpenHashMap eligible = new Long2IntOpenHashMap();
         ObjectIterator withPacket = this.heat.long2IntEntrySet().iterator();
 
@@ -703,8 +703,8 @@ public final class SusChunkFinderModule extends ClientModule {
             Entry entry = (Entry)withPacket.next();
             long key = entry.getLongKey();
             if (!this.vetoes.containsKey(key)) {
-                int cx = class_1923.method_8325(key);
-                int cz = class_1923.method_8332(key);
+                int cx = ChunkPos.getPackedX(key);
+                int cz = ChunkPos.getPackedZ(key);
                 if (LevelUtil.isLoaded(level, cx, cz) && this.scannedNeighbours(cx, cz) >= 3) {
                     eligible.put(key, entry.getIntValue());
                 }
@@ -714,10 +714,10 @@ public final class SusChunkFinderModule extends ClientModule {
         int withPacketx = this.sensitivity.getInt();
         int reach = this.appliedRadius;
         Long2IntOpenHashMap kept = new Long2IntOpenHashMap();
-        ObjectIterator var6 = eligible.long2IntEntrySet().iterator();
+        ObjectIterator objectIterator = eligible.long2IntEntrySet().iterator();
 
-        while (var6.hasNext()) {
-            Entry entry = (Entry)var6.next();
+        while (objectIterator.hasNext()) {
+            Entry entry = (Entry)objectIterator.next();
             long key = entry.getLongKey();
             int value = entry.getIntValue();
             int threshold = this.chunkHasPacket.getOrDefault(key, true) ? withPacketx : 1;
@@ -730,12 +730,12 @@ public final class SusChunkFinderModule extends ClientModule {
     }
 
     private static boolean isPeak(Long2IntOpenHashMap field, long key, int value, int reach) {
-        int cx = class_1923.method_8325(key);
-        int cz = class_1923.method_8332(key);
+        int cx = ChunkPos.getPackedX(key);
+        int cz = ChunkPos.getPackedZ(key);
 
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
-                if ((dx != 0 || dz != 0) && field.get(class_1923.method_8331(cx + dx, cz + dz)) > value) {
+                if ((dx != 0 || dz != 0) && field.get(ChunkPos.toLong(cx + dx, cz + dz)) > value) {
                     return false;
                 }
             }
@@ -749,7 +749,7 @@ public final class SusChunkFinderModule extends ClientModule {
 
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                if ((dx != 0 || dz != 0) && this.scannedChunks.contains(class_1923.method_8331(cx + dx, cz + dz))) {
+                if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.toLong(cx + dx, cz + dz))) {
                     count++;
                 }
             }
@@ -760,15 +760,15 @@ public final class SusChunkFinderModule extends ClientModule {
 
     @EventHandler
     public void onRender3D(Render3DEvent event) {
-        if (class_310.method_1551().field_1687 != null) {
+        if (MinecraftClient.getInstance().world != null) {
             this.chunkOverlay.draw(this.visible.keySet(), this.chunkColor.argb(), event.partialTick);
             if (this.tracers.get()) {
-                this.chunkAreas.drawTracers(this.visible.keySet(), 63.0, class_9848.method_61334(this.chunkColor.argb()));
+                this.chunkAreas.drawTracers(this.visible.keySet(), 63.0, ColorHelper.fullAlpha(this.chunkColor.argb()));
             }
 
             this.minedOverlay.draw(this.minedChunks, this.minedColor.argb(), event.partialTick);
             if (this.tracers.get()) {
-                this.minedAreas.drawTracers(this.minedChunks, 63.0, class_9848.method_61334(this.minedColor.argb()));
+                this.minedAreas.drawTracers(this.minedChunks, 63.0, ColorHelper.fullAlpha(this.minedColor.argb()));
             }
         }
     }

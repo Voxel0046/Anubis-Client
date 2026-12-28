@@ -17,24 +17,24 @@ import net.anubis.client.util.pvp.InputControl;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1297;
-import net.minecraft.class_1309;
-import net.minecraft.class_1657;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_1887;
-import net.minecraft.class_1893;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_3966;
-import net.minecraft.class_5134;
-import net.minecraft.class_5321;
-import net.minecraft.class_6880;
-import net.minecraft.class_746;
-import net.minecraft.class_9362;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.MaceItem;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class MaceModule extends ClientModule {
@@ -68,18 +68,18 @@ public final class MaceModule extends ClientModule {
     @Override
     protected void onDisable() {
         this.smashed = false;
-        this.slots.drop(class_310.method_1551(), this.swapBack.get());
+        this.slots.drop(MinecraftClient.getInstance(), this.swapBack.get());
     }
 
-    public void beforeAttack(class_746 player, class_1297 target) {
-        if (this.autoSwap.get() && target instanceof class_1309 living) {
+    public void beforeAttack(ClientPlayerEntity player, Entity target) {
+        if (this.autoSwap.get() && target instanceof LivingEntity living) {
             if (!MeleeAttacks.shieldBlocks(living, player) || MeleeAttacks.shieldBroken(living)) {
-                boolean smash = class_9362.method_58659(player);
+                boolean smash = MaceItem.shouldDealAdditionalDamage(player);
                 if (smash || this.breachSwap.get()) {
                     int slot = this.bestMace(player, living, smash);
                     if (slot >= 0) {
                         if (smash
-                            || !(expected(player, player.method_31548().method_5438(slot), living) < expected(player, player.method_6047(), living) * 1.15F)) {
+                            || !(expected(player, player.getInventory().getStack(slot), living) < expected(player, player.getMainHandStack(), living) * 1.15F)) {
                             this.slots.take(player, slot);
                         }
                     }
@@ -88,17 +88,17 @@ public final class MaceModule extends ClientModule {
         }
     }
 
-    private int bestMace(class_746 player, class_1309 target, boolean smash) {
+    private int bestMace(ClientPlayerEntity player, LivingEntity target, boolean smash) {
         boolean windBurst = smash && this.pick.is("Wind Burst");
-        class_1661 inventory = player.method_31548();
+        PlayerInventory inventory = player.getInventory();
         int best = -1;
         boolean bestBurst = false;
         float bestDamage = 0.0F;
 
-        for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-            class_1799 stack = inventory.method_5438(slot);
-            if (stack.method_31574(class_1802.field_49814) && !stack.method_63692() && (smash || level(stack, class_1893.field_50158) != 0)) {
-                boolean burst = windBurst && level(stack, class_1893.field_50159) > 0;
+        for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (stack.isOf(Items.MACE) && !stack.willBreakNextUse() && (smash || level(stack, Enchantments.BREACH) != 0)) {
+                boolean burst = windBurst && level(stack, Enchantments.WIND_BURST) > 0;
                 float damage = expected(player, stack, target);
                 if (best < 0 || (!bestBurst || burst) && (bestBurst != burst || !(damage <= bestDamage))) {
                     best = slot;
@@ -111,24 +111,24 @@ public final class MaceModule extends ClientModule {
         return best;
     }
 
-    private static float expected(class_746 player, class_1799 stack, class_1309 target) {
+    private static float expected(ClientPlayerEntity player, ItemStack stack, LivingEntity target) {
         float charge = MeleeAttacks.charge(player);
-        double fall = player.field_6017;
-        float damage = (float)(1.0 + MeleeAttacks.attackDamage(player.method_6047())) * (0.2F + 0.8F * charge * charge);
-        if (stack.method_31574(class_1802.field_49814) && class_9362.method_58659(player)) {
-            damage += (float)(smashBonus(fall) + 0.5 * level(stack, class_1893.field_50157) * fall);
+        double fall = player.fallDistance;
+        float damage = (float)(1.0 + MeleeAttacks.attackDamage(player.getMainHandStack())) * (0.2F + 0.8F * charge * charge);
+        if (stack.isOf(Items.MACE) && MaceItem.shouldDealAdditionalDamage(player)) {
+            damage += (float)(smashBonus(fall) + 0.5 * level(stack, Enchantments.DENSITY) * fall);
         }
 
         if (MeleeAttacks.wouldCrit(player, target)) {
             damage *= 1.5F;
         }
 
-        int sharpness = level(stack, class_1893.field_9118);
+        int sharpness = level(stack, Enchantments.SHARPNESS);
         if (sharpness > 0) {
             damage += charge * (0.5F * sharpness + 0.5F);
         }
 
-        return afterArmor(target, damage, level(stack, class_1893.field_50158));
+        return afterArmor(target, damage, level(stack, Enchantments.BREACH));
     }
 
     private static double smashBonus(double fall) {
@@ -139,16 +139,16 @@ public final class MaceModule extends ClientModule {
         }
     }
 
-    private static float afterArmor(class_1309 target, float damage, int breach) {
-        float armor = target.method_6096();
-        float toughness = (float)target.method_45325(class_5134.field_23725);
-        float cut = class_3532.method_15363(armor - damage / (2.0F + toughness / 4.0F), armor * 0.2F, 20.0F) / 25.0F;
-        return damage * (1.0F - class_3532.method_15363(cut - 0.15F * breach, 0.0F, 1.0F));
+    private static float afterArmor(LivingEntity target, float damage, int breach) {
+        float armor = target.getArmor();
+        float toughness = (float)target.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
+        float cut = MathHelper.clamp(armor - damage / (2.0F + toughness / 4.0F), armor * 0.2F, 20.0F) / 25.0F;
+        return damage * (1.0F - MathHelper.clamp(cut - 0.15F * breach, 0.0F, 1.0F));
     }
 
-    private static int level(class_1799 stack, class_5321<class_1887> enchantment) {
-        for (Entry<class_6880<class_1887>> entry : stack.method_58657().method_57539()) {
-            if (((class_6880)entry.getKey()).method_40225(enchantment)) {
+    private static int level(ItemStack stack, RegistryKey<Enchantment> enchantment) {
+        for (Entry<RegistryEntry<Enchantment>> entry : stack.getEnchantments().getEnchantmentEntries()) {
+            if (((RegistryEntry)entry.getKey()).matchesKey(enchantment)) {
                 return entry.getIntValue();
             }
         }
@@ -160,8 +160,8 @@ public final class MaceModule extends ClientModule {
         priority = EventPriority.HIGH
     )
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null && mc.field_1724.method_24828()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null && mc.player.isOnGround()) {
             this.smashed = false;
         }
 
@@ -171,23 +171,23 @@ public final class MaceModule extends ClientModule {
     @EventHandler
     public void onSmashTick(TickEvent event) {
         if (this.smashAssist.get()) {
-            this.trySmash(class_310.method_1551());
+            this.trySmash(MinecraftClient.getInstance());
         }
     }
 
-    private void trySmash(class_310 mc) {
+    private void trySmash(MinecraftClient mc) {
         if (MeleeAttacks.canAct(mc) && !CombatMacroLock.heldByOther(this) && !AutoInvTotemModule.wantsHotbar()) {
-            class_746 player = mc.field_1724;
+            ClientPlayerEntity player = mc.player;
             if (!MeleeAttacks.actedThisTick(player)
                 && !MeleeAttacks.clickPending(mc)
                 && !MeleeAttacks.rightClickComing(mc)
                 && !ServerRotation.pending()
                 && net.anubis.client.util.AccessHelper.attackCooldown(mc) <= 0
                 && MeleeAttacks.handsFree(mc, player)) {
-                if (!(player.method_18798().field_1351 >= 0.0)) {
-                    class_3966 hit = MeleeAttacks.crosshairHit(mc);
-                    if (hit != null && hit.method_17782() instanceof class_1309 target && MeleeAttacks.isEnemy(player, target)) {
-                        if (target instanceof class_1657 || this.mobs.get()) {
+                if (!(player.getVelocity().y >= 0.0)) {
+                    EntityHitResult hit = MeleeAttacks.crosshairHit(mc);
+                    if (hit != null && hit.getEntity() instanceof LivingEntity target && MeleeAttacks.isEnemy(player, target)) {
+                        if (target instanceof PlayerEntity || this.mobs.get()) {
                             if (this.smashReady(player, target)) {
                                 if (MeleeAttacks.shieldBlocks(target, player) && !MeleeAttacks.shieldBroken(target)) {
                                     int axe = ShieldBreakerModule.bestAxe(player);
@@ -223,35 +223,35 @@ public final class MaceModule extends ClientModule {
         this.smashed = true;
     }
 
-    public boolean smashReady(class_746 player, class_1309 target) {
+    public boolean smashReady(ClientPlayerEntity player, LivingEntity target) {
         return this.isEnabled()
             && !this.smashed
-            && class_9362.method_58659(player)
-            && player.field_6017 >= this.minFall.get()
-            && (player.method_6047().method_31574(class_1802.field_49814) || this.autoSwap.get() && this.bestMace(player, target, true) >= 0);
+            && MaceItem.shouldDealAdditionalDamage(player)
+            && player.fallDistance >= this.minFall.get()
+            && (player.getMainHandStack().isOf(Items.MACE) || this.autoSwap.get() && this.bestMace(player, target, true) >= 0);
     }
 
-    public boolean holdsSmash(class_746 player, class_1309 target) {
-        boolean chargeSoon = MeleeAttacks.charge(player) <= 0.9F && player.method_7261(1.5F) > 0.9F;
-        return canHoldOneTick(player, target) && (this.smashTiming.is("Delayed") || chargeSoon || target.field_6235 > 0 || player.method_5624());
+    public boolean holdsSmash(ClientPlayerEntity player, LivingEntity target) {
+        boolean chargeSoon = MeleeAttacks.charge(player) <= 0.9F && player.getAttackCooldownProgress(1.5F) > 0.9F;
+        return canHoldOneTick(player, target) && (this.smashTiming.is("Delayed") || chargeSoon || target.hurtTime > 0 || player.isSprinting());
     }
 
-    private static boolean canHoldOneTick(class_746 player, class_1309 target) {
-        class_243 motion = player.method_18798();
-        if (!player.method_73183().method_8587(player, player.method_5829().method_997(motion))) {
+    private static boolean canHoldOneTick(ClientPlayerEntity player, LivingEntity target) {
+        Vec3d motion = player.getVelocity();
+        if (!player.getEntityWorld().isSpaceEmpty(player, player.getBoundingBox().offset(motion))) {
             return false;
         } else {
-            double reach = player.method_55755() - 0.35;
+            double reach = player.getEntityInteractionRange() - 0.35;
             if (reach <= 0.0) {
                 return false;
             } else {
-                class_243 nextEye = player.method_33571().method_1019(motion);
-                class_243 targetStep = target.method_73189().method_1023(target.field_6014, target.field_6036, target.field_5969);
-                class_238 nextBox = target.method_5829().method_997(targetStep).method_1014(target.method_5871());
-                if (nextBox.method_1006(nextEye)) {
+                Vec3d nextEye = player.getEyePos().add(motion);
+                Vec3d targetStep = target.getEntityPos().subtract(target.lastX, target.lastY, target.lastZ);
+                Box nextBox = target.getBoundingBox().offset(targetStep).expand(target.getTargetingMargin());
+                if (nextBox.contains(nextEye)) {
                     return true;
                 } else {
-                    Optional<class_243> aim = nextBox.method_992(nextEye, nextEye.method_1019(player.method_5828(1.0F).method_1021(reach)));
+                    Optional<Vec3d> aim = nextBox.raycast(nextEye, nextEye.add(player.getRotationVec(1.0F).multiply(reach)));
                     return aim.isPresent() && MeleeAttacks.lineIsClear(player, nextEye, aim.get());
                 }
             }

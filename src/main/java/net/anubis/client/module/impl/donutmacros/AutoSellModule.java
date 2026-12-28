@@ -8,14 +8,14 @@ import net.anubis.client.module.ModuleCategory;
 import net.anubis.client.module.setting.StringListSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1661;
-import net.minecraft.class_1703;
-import net.minecraft.class_1713;
-import net.minecraft.class_1735;
-import net.minecraft.class_1799;
-import net.minecraft.class_310;
-import net.minecraft.class_465;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
+import net.minecraft.screen.slot.SlotActionType;
 
 @Environment(EnvType.CLIENT)
 public final class AutoSellModule extends ClientModule {
@@ -74,9 +74,9 @@ public final class AutoSellModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null && this.ours(player)) {
-            player.method_7346();
+            player.closeHandledScreen();
         }
 
         this.menuId = -1;
@@ -87,13 +87,13 @@ public final class AutoSellModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.method_1562() != null && mc.field_1761 != null && !player.method_29504()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.getNetworkHandler() != null && mc.interactionManager != null && !player.isDead()) {
             long now = System.currentTimeMillis();
             if (this.menuId < 0 && this.openingUntil > 0L) {
-                if (player.field_7512 != player.field_7498 && mc.field_1755 instanceof class_465 && containerSlots(player.field_7512) > 53) {
-                    this.menuId = player.field_7512.field_7763;
+                if (player.currentScreenHandler != player.playerScreenHandler && mc.currentScreen instanceof HandledScreen && containerSlots(player.currentScreenHandler) > 53) {
+                    this.menuId = player.currentScreenHandler.syncId;
                     this.openingUntil = 0L;
                     this.nextPollAt = now + 150L;
                     this.warnedNoOpen = false;
@@ -107,14 +107,14 @@ public final class AutoSellModule extends ClientModule {
                 }
             } else if (!this.ours(player)) {
                 this.menuId = -1;
-                if (mc.field_1755 == null && now - this.lastCommandAt >= 4000L) {
-                    player.field_3944.method_45730("sell");
+                if (mc.currentScreen == null && now - this.lastCommandAt >= 4000L) {
+                    player.networkHandler.sendChatCommand("sell");
                     this.lastCommandAt = now;
                     this.openingUntil = now + 10000L;
                 }
             } else if (now >= this.nextPollAt) {
                 this.nextPollAt = now + 350L;
-                class_1703 menu = player.field_7512;
+                ScreenHandler menu = player.currentScreenHandler;
                 if (this.confirmedCount > 0) {
                     int gone = this.confirmedCount - countWaiting(menu);
                     this.confirmedCount = 0;
@@ -128,7 +128,7 @@ public final class AutoSellModule extends ClientModule {
                     this.confirmPending = false;
                     if (waiting(menu) && now - this.lastConfirmAt >= 900L && this.sameAfterConfirm < 3) {
                         int before = countWaiting(menu);
-                        mc.field_1761.method_2906(menu.field_7763, 53, 0, class_1713.field_7790, player);
+                        mc.interactionManager.clickSlot(menu.syncId, 53, 0, SlotActionType.PICKUP, player);
                         this.lastConfirmAt = now;
                         this.lastFingerprint = fingerprint(menu);
                         this.confirmedCount = before;
@@ -137,12 +137,12 @@ public final class AutoSellModule extends ClientModule {
                 } else {
                     int moved = 0;
 
-                    for (class_1735 slot : menu.field_7761) {
-                        if (slot.field_7871 instanceof class_1661
-                            && slot.method_7681()
-                            && slot.method_34266() < 36
-                            && !SellRoutine.neverSell(slot.method_7677(), this.neverSell.get())) {
-                            mc.field_1761.method_2906(menu.field_7763, slot.field_7874, 0, class_1713.field_7794, player);
+                    for (Slot slot : menu.slots) {
+                        if (slot.inventory instanceof PlayerInventory
+                            && slot.hasStack()
+                            && slot.getIndex() < 36
+                            && !SellRoutine.neverSell(slot.getStack(), this.neverSell.get())) {
+                            mc.interactionManager.clickSlot(menu.syncId, slot.id, 0, SlotActionType.QUICK_MOVE, player);
                             moved++;
                         }
                     }
@@ -165,31 +165,31 @@ public final class AutoSellModule extends ClientModule {
         }
     }
 
-    private boolean ours(class_746 player) {
-        return this.menuId >= 0 && player.field_7512 != player.field_7498 && player.field_7512.field_7763 == this.menuId;
+    private boolean ours(ClientPlayerEntity player) {
+        return this.menuId >= 0 && player.currentScreenHandler != player.playerScreenHandler && player.currentScreenHandler.syncId == this.menuId;
     }
 
-    private static boolean waiting(class_1703 menu) {
+    private static boolean waiting(ScreenHandler menu) {
         return countWaiting(menu) > 0;
     }
 
-    private static int countWaiting(class_1703 menu) {
+    private static int countWaiting(ScreenHandler menu) {
         int count = 0;
 
-        for (class_1735 slot : menu.field_7761) {
-            if (!(slot.field_7871 instanceof class_1661) && slot.field_7874 != 53 && slot.method_7681()) {
-                count += slot.method_7677().method_7947();
+        for (Slot slot : menu.slots) {
+            if (!(slot.inventory instanceof PlayerInventory) && slot.id != 53 && slot.hasStack()) {
+                count += slot.getStack().getCount();
             }
         }
 
         return count;
     }
 
-    private static int containerSlots(class_1703 menu) {
+    private static int containerSlots(ScreenHandler menu) {
         int count = 0;
 
-        for (class_1735 slot : menu.field_7761) {
-            if (!(slot.field_7871 instanceof class_1661)) {
+        for (Slot slot : menu.slots) {
+            if (!(slot.inventory instanceof PlayerInventory)) {
                 count++;
             }
         }
@@ -197,17 +197,17 @@ public final class AutoSellModule extends ClientModule {
         return count;
     }
 
-    private static String fingerprint(class_1703 menu) {
+    private static String fingerprint(ScreenHandler menu) {
         StringBuilder text = new StringBuilder();
 
-        for (class_1735 slot : menu.field_7761) {
-            if (slot.field_7871 instanceof class_1661) {
+        for (Slot slot : menu.slots) {
+            if (slot.inventory instanceof PlayerInventory) {
                 break;
             }
 
-            class_1799 stack = slot.method_7677();
-            if (!stack.method_7960()) {
-                text.append(slot.field_7874).append(':').append(stack.method_7909()).append('x').append(stack.method_7947()).append(';');
+            ItemStack stack = slot.getStack();
+            if (!stack.isEmpty()) {
+                text.append(slot.id).append(':').append(stack.getItem()).append('x').append(stack.getCount()).append(';');
             }
         }
 

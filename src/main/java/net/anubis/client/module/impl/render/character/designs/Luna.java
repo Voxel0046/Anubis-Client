@@ -618,11 +618,11 @@ public final class Luna extends CharacterDesign {
         long seed = 7L;
 
         for (int i = 0; i < 36; i++) {
-            long var9 = seed * 6364136223846793005L + 1442695040888963407L;
-            float x = 7.0F + (float)((var9 >>> 33) % 162L);
-            long var10 = var9 * 6364136223846793005L + 1442695040888963407L;
-            float y = 8.0F + (float)((var10 >>> 33) % 160L);
-            seed = var10 * 6364136223846793005L + 1442695040888963407L;
+            long l2 = seed * 6364136223846793005L + 1442695040888963407L;
+            float x = 7.0F + (float)((l2 >>> 33) % 162L);
+            long l3 = l2 * 6364136223846793005L + 1442695040888963407L;
+            float y = 8.0F + (float)((l3 >>> 33) % 160L);
+            seed = l3 * 6364136223846793005L + 1442695040888963407L;
             float r = 2.8F + (float)((seed >>> 33) % 3L);
             boolean sparkle = (seed >>> 40) % 3L == 0L;
             Shape2D s = sparkle ? Shape2D.star(x, y, r * 1.3F, r * 0.3F, 4) : Shape2D.star(x, y, r, r * 0.46F, 5);
@@ -723,9 +723,9 @@ public final class Luna extends CharacterDesign {
         long seed = 3L;
 
         for (int i = 0; i < 20; i++) {
-            long var6 = seed * 6364136223846793005L + 1442695040888963407L;
-            float x = 12.0F + (float)((var6 >>> 33) % 168L);
-            seed = var6 * 6364136223846793005L + 1442695040888963407L;
+            long l2 = seed * 6364136223846793005L + 1442695040888963407L;
+            float x = 12.0F + (float)((l2 >>> 33) % 168L);
+            seed = l2 * 6364136223846793005L + 1442695040888963407L;
             float y = 88.0F + (float)((seed >>> 33) % 170L);
             c.fill(Shape2D.star(x, y, 5.4F, 1.7F, 4), -1326758);
         }

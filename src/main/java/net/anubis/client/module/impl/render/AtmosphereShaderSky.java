@@ -11,25 +11,24 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.class_5590;
+import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat.class_5596;
+import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10789;
-import net.minecraft.class_10799;
-import net.minecraft.class_276;
-import net.minecraft.class_287;
-import net.minecraft.class_290;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_6367;
-import net.minecraft.class_9799;
-import net.minecraft.class_9801;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.gl.UniformType;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.util.BufferAllocator;
+import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -49,15 +48,15 @@ final class AtmosphereShaderSky {
     private static final RenderPipeline PIPELINE = skyPipeline(-1);
     private static final RenderPipeline[] MOBILE_PIPELINES = new RenderPipeline[]{skyPipeline(0), skyPipeline(1), skyPipeline(2), skyPipeline(3)};
     private static final RenderPipeline COMPOSITE = RenderPipeline.builder(new Snippet[0])
-        .withLocation(class_2960.method_60655("anubis", "pipeline/sky_theme_composite"))
+        .withLocation(Identifier.of("anubis", "pipeline/sky_theme_composite"))
         .withVertexShader("core/screenquad")
-        .withFragmentShader(class_2960.method_60655("anubis", "core/sky_theme_composite"))
+        .withFragmentShader(Identifier.of("anubis", "core/sky_theme_composite"))
         .withSampler("InSampler")
         .withBlend(BlendFunction.TRANSLUCENT)
         .withDepthWrite(false)
         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
         .withCull(false)
-        .withVertexFormat(class_290.field_60033, class_5596.field_27379)
+        .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
         .build();
     private static final int UNIFORM_SIZE = 112;
     private static final float CUBE = 10.0F;
@@ -67,7 +66,7 @@ final class AtmosphereShaderSky {
     private GpuBuffer cube;
     private GpuBuffer uniforms;
     private ByteBuffer uniformData;
-    private class_6367 mobileTarget;
+    private SimpleFramebuffer mobileTarget;
     private boolean mobileTargetFailed;
     private boolean invalidLogged;
     private float time;
@@ -76,13 +75,13 @@ final class AtmosphereShaderSky {
     private static RenderPipeline skyPipeline(int mobileMode) {
         boolean offscreen = mobileMode >= 0;
         Builder builder = RenderPipeline.builder(new Snippet[]{net.anubis.client.util.AccessHelper.renderPipelineSnippet()})
-            .withLocation(class_2960.method_60655("anubis", offscreen ? "pipeline/sky_theme_mobile_" + mobileMode : "pipeline/sky_theme"))
-            .withVertexShader(class_2960.method_60655("anubis", "core/sky_theme"))
-            .withFragmentShader(class_2960.method_60655("anubis", "core/sky_theme"))
-            .withUniform("AnubisSky", class_10789.field_60031)
+            .withLocation(Identifier.of("anubis", offscreen ? "pipeline/sky_theme_mobile_" + mobileMode : "pipeline/sky_theme"))
+            .withVertexShader(Identifier.of("anubis", "core/sky_theme"))
+            .withFragmentShader(Identifier.of("anubis", "core/sky_theme"))
+            .withUniform("AnubisSky", UniformType.UNIFORM_BUFFER)
             .withDepthWrite(false)
             .withCull(false)
-            .withVertexFormat(class_290.field_1592, class_5596.field_27382);
+            .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS);
         if (offscreen) {
             builder.withShaderDefine("ANUBIS_SKY_MODE", mobileMode);
         }
@@ -118,10 +117,10 @@ final class AtmosphereShaderSky {
             } else {
                 RenderPipeline pipeline = mobile ? MOBILE_PIPELINES[mode] : PIPELINE;
                 if (device.precompilePipeline(pipeline).isValid() && (!mobile || device.precompilePipeline(COMPOSITE).isValid())) {
-                    class_276 target = class_310.method_1551().method_1522();
-                    if (target.field_1482 > 0 && target.field_1481 > 0) {
-                        int width = mobile ? AtmosphereQuality.skyWidth(target.field_1482, target.field_1481) : target.field_1482;
-                        int height = mobile ? AtmosphereQuality.skyHeight(target.field_1482, target.field_1481) : target.field_1481;
+                    Framebuffer target = MinecraftClient.getInstance().getFramebuffer();
+                    if (target.textureWidth > 0 && target.textureHeight > 0) {
+                        int width = mobile ? AtmosphereQuality.skyWidth(target.textureWidth, target.textureHeight) : target.textureWidth;
+                        int height = mobile ? AtmosphereQuality.skyHeight(target.textureWidth, target.textureHeight) : target.textureHeight;
                         if (this.cube == null) {
                             this.cube = buildCube(device);
                         }
@@ -132,7 +131,7 @@ final class AtmosphereShaderSky {
                         }
 
                         this.putVec(0, mode, visibility, this.time, brightness);
-                        this.putVec(16, stars, effect, band, (float)width / target.field_1482);
+                        this.putVec(16, stars, effect, band, (float)width / target.textureWidth);
                         this.putColor(32, low);
                         this.putColor(48, high);
                         this.putColor(64, bandColor);
@@ -141,25 +140,25 @@ final class AtmosphereShaderSky {
                         CommandEncoder encoder = device.createCommandEncoder();
                         encoder.writeToBuffer(this.uniforms.slice(), this.uniformData);
                         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-                            .method_71106(RenderSystem.getModelViewStack(), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-                        class_5590 indices = RenderSystem.getSequentialBuffer(class_5596.field_27382);
+                            .write(RenderSystem.getModelViewStack(), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+                        ShapeIndexBuffer indices = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
                         if (!mobile) {
                             RenderPass pass = encoder.createRenderPass(
-                                () -> "Anubis sky theme", target.method_71639(), OptionalInt.empty(), target.method_71640(), OptionalDouble.empty()
+                                () -> "Anubis sky theme", target.getColorAttachmentView(), OptionalInt.empty(), target.getDepthAttachmentView(), OptionalDouble.empty()
                             );
 
                             try {
                                 this.drawSky(pass, pipeline, transforms, indices);
-                            } catch (Throwable var32) {
+                            } catch (Throwable e) {
                                 if (pass != null) {
                                     try {
                                         pass.close();
-                                    } catch (Throwable var29) {
-                                        var32.addSuppressed(var29);
+                                    } catch (Throwable suppressed) {
+                                        e.addSuppressed(suppressed);
                                     }
                                 }
 
-                                throw var32;
+                                throw e;
                             }
 
                             if (pass != null) {
@@ -170,49 +169,49 @@ final class AtmosphereShaderSky {
                         } else {
                             try {
                                 if (this.mobileTarget == null) {
-                                    this.mobileTarget = new class_6367("Anubis mobile sky", width, height, false);
-                                } else if (this.mobileTarget.field_1482 != width || this.mobileTarget.field_1481 != height) {
-                                    this.mobileTarget.method_1234(width, height);
+                                    this.mobileTarget = new SimpleFramebuffer("Anubis mobile sky", width, height, false);
+                                } else if (this.mobileTarget.textureWidth != width || this.mobileTarget.textureHeight != height) {
+                                    this.mobileTarget.resize(width, height);
                                 }
 
-                                RenderPass pass = encoder.createRenderPass(() -> "Anubis mobile sky", this.mobileTarget.method_71639(), OptionalInt.of(0));
+                                RenderPass pass = encoder.createRenderPass(() -> "Anubis mobile sky", this.mobileTarget.getColorAttachmentView(), OptionalInt.of(0));
 
                                 try {
                                     this.drawSky(pass, pipeline, transforms, indices);
-                                } catch (Throwable var34) {
+                                } catch (Throwable e) {
                                     if (pass != null) {
                                         try {
                                             pass.close();
-                                        } catch (Throwable var31) {
-                                            var34.addSuppressed(var31);
+                                        } catch (Throwable suppressed) {
+                                            e.addSuppressed(suppressed);
                                         }
                                     }
 
-                                    throw var34;
+                                    throw e;
                                 }
 
                                 if (pass != null) {
                                     pass.close();
                                 }
 
-                                pass = encoder.createRenderPass(() -> "Anubis mobile sky composite", target.method_71639(), OptionalInt.empty());
+                                pass = encoder.createRenderPass(() -> "Anubis mobile sky composite", target.getColorAttachmentView(), OptionalInt.empty());
 
                                 try {
                                     pass.setPipeline(COMPOSITE);
                                     pass.bindTexture(
-                                        "InSampler", this.mobileTarget.method_71639(), RenderSystem.getSamplerCache().method_75294(FilterMode.LINEAR)
+                                        "InSampler", this.mobileTarget.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR)
                                     );
                                     pass.draw(0, 3);
-                                } catch (Throwable var33) {
+                                } catch (Throwable e) {
                                     if (pass != null) {
                                         try {
                                             pass.close();
-                                        } catch (Throwable var30) {
-                                            var33.addSuppressed(var30);
+                                        } catch (Throwable suppressed) {
+                                            e.addSuppressed(suppressed);
                                         }
                                     }
 
-                                    throw var33;
+                                    throw e;
                                 }
 
                                 if (pass != null) {
@@ -220,10 +219,10 @@ final class AtmosphereShaderSky {
                                 }
 
                                 return true;
-                            } catch (RuntimeException var35) {
+                            } catch (RuntimeException e) {
                                 this.mobileTargetFailed = true;
                                 this.releaseMobileTarget();
-                                LOGGER.warn("[Anubis] Mobile sky target unavailable; using the gradient sky", var35);
+                                LOGGER.warn("[Anubis] Mobile sky target unavailable; using the gradient sky", e);
                                 return false;
                             }
                         }
@@ -244,13 +243,13 @@ final class AtmosphereShaderSky {
         }
     }
 
-    private void drawSky(RenderPass pass, RenderPipeline pipeline, GpuBufferSlice transforms, class_5590 indices) {
+    private void drawSky(RenderPass pass, RenderPipeline pipeline, GpuBufferSlice transforms, ShapeIndexBuffer indices) {
         pass.setPipeline(pipeline);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
         pass.setUniform("AnubisSky", this.uniforms.slice());
         pass.setVertexBuffer(0, this.cube);
-        pass.setIndexBuffer(indices.method_68274(36), indices.method_31924());
+        pass.setIndexBuffer(indices.getIndexBuffer(36), indices.getIndexType());
         pass.drawIndexed(0, 0, 36, 1);
     }
 
@@ -274,7 +273,7 @@ final class AtmosphereShaderSky {
 
     private void releaseMobileTarget() {
         if (this.mobileTarget != null) {
-            this.mobileTarget.method_1238();
+            this.mobileTarget.delete();
             this.mobileTarget = null;
         }
     }
@@ -291,11 +290,11 @@ final class AtmosphereShaderSky {
     }
 
     private static GpuBuffer buildCube(GpuDevice device) {
-        class_9799 bytes = new class_9799(24 * class_290.field_1592.getVertexSize());
+        BufferAllocator bytes = new BufferAllocator(24 * VertexFormats.POSITION.getVertexSize());
 
-        GpuBuffer var5;
+        GpuBuffer gpuBuffer;
         try {
-            class_287 builder = new class_287(bytes, class_5596.field_27382, class_290.field_1592);
+            BufferBuilder builder = new BufferBuilder(bytes, DrawMode.QUADS, VertexFormats.POSITION);
             float s = 10.0F;
             face(builder, s, -s, -s, s, s, -s, s, s, s, s, -s, s);
             face(builder, -s, -s, s, -s, s, s, -s, s, -s, -s, -s, -s);
@@ -303,45 +302,45 @@ final class AtmosphereShaderSky {
             face(builder, -s, -s, s, -s, -s, -s, s, -s, -s, s, -s, s);
             face(builder, s, -s, s, s, s, s, -s, s, s, -s, -s, s);
             face(builder, -s, -s, -s, -s, s, -s, s, s, -s, s, -s, -s);
-            class_9801 mesh = builder.method_60800();
+            BuiltBuffer mesh = builder.end();
 
             try {
-                var5 = device.createBuffer(() -> "Anubis sky theme cube", 32, mesh.method_60818());
-            } catch (Throwable var9) {
+                gpuBuffer = device.createBuffer(() -> "Anubis sky theme cube", 32, mesh.getBuffer());
+            } catch (Throwable e) {
                 if (mesh != null) {
                     try {
                         mesh.close();
-                    } catch (Throwable var8) {
-                        var9.addSuppressed(var8);
+                    } catch (Throwable suppressed) {
+                        e.addSuppressed(suppressed);
                     }
                 }
 
-                throw var9;
+                throw e;
             }
 
             if (mesh != null) {
                 mesh.close();
             }
-        } catch (Throwable var10) {
+        } catch (Throwable e) {
             try {
                 bytes.close();
-            } catch (Throwable var7) {
-                var10.addSuppressed(var7);
+            } catch (Throwable suppressed) {
+                e.addSuppressed(suppressed);
             }
 
-            throw var10;
+            throw e;
         }
 
         bytes.close();
-        return var5;
+        return gpuBuffer;
     }
 
     private static void face(
-        class_287 builder, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz
+        BufferBuilder builder, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz
     ) {
-        builder.method_22912(ax, ay, az);
-        builder.method_22912(bx, by, bz);
-        builder.method_22912(cx, cy, cz);
-        builder.method_22912(dx, dy, dz);
+        builder.vertex(ax, ay, az);
+        builder.vertex(bx, by, bz);
+        builder.vertex(cx, cy, cz);
+        builder.vertex(dx, dy, dz);
     }
 }

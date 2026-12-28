@@ -30,54 +30,28 @@ public final class WindowIcon {
         if (platform == 393217 || platform == 393220) {
             List<ByteBuffer> pixels = new ArrayList<>(SIZES.length);
 
-            try {
-                MemoryStack stack = MemoryStack.stackPush();
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                Buffer images = GLFWImage.malloc(SIZES.length, stack);
+                int count = 0;
 
-                label130: {
-                    try {
-                        Buffer images = GLFWImage.malloc(SIZES.length, stack);
-                        int count = 0;
-
-                        for (int size : SIZES) {
-                            ByteBuffer image = load("/assets/anubis/icons/icon_" + size + ".png", stack);
-                            if (image != null) {
-                                pixels.add(image);
-                                images.position(count++);
-                                images.width(size);
-                                images.height(size);
-                                images.pixels(image);
-                            }
-                        }
-
-                        if (count == 0) {
-                            break label130;
-                        }
-
-                        images.position(0);
-                        images.limit(count);
-                        GLFW.glfwSetWindowIcon(window, images);
-                    } catch (Throwable var17) {
-                        if (stack != null) {
-                            try {
-                                stack.close();
-                            } catch (Throwable var16) {
-                                var17.addSuppressed(var16);
-                            }
-                        }
-
-                        throw var17;
+                for (int size : SIZES) {
+                    ByteBuffer image = load("/assets/anubis/icons/icon_" + size + ".png", stack);
+                    if (image != null) {
+                        pixels.add(image);
+                        images.position(count++);
+                        images.width(size);
+                        images.height(size);
+                        images.pixels(image);
                     }
+                }
 
-                    if (stack != null) {
-                        stack.close();
-                    }
-
+                if (count == 0) {
                     return;
                 }
 
-                if (stack != null) {
-                    stack.close();
-                }
+                images.position(0);
+                images.limit(count);
+                GLFW.glfwSetWindowIcon(window, images);
             } finally {
                 pixels.forEach(STBImage::stbi_image_free);
             }
@@ -86,7 +60,7 @@ public final class WindowIcon {
 
     private static ByteBuffer load(String resource, MemoryStack stack) {
         try {
-            ByteBuffer var8;
+            ByteBuffer buffer;
             try (InputStream in = WindowIcon.class.getResourceAsStream(resource)) {
                 if (in == null) {
                     return null;
@@ -100,15 +74,15 @@ public final class WindowIcon {
                     IntBuffer w = stack.mallocInt(1);
                     IntBuffer h = stack.mallocInt(1);
                     IntBuffer channels = stack.mallocInt(1);
-                    var8 = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
+                    buffer = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
                 } finally {
                     MemoryUtil.memFree(file);
                 }
             }
 
-            return var8;
-        } catch (RuntimeException | IOException var17) {
-            LOGGER.warn("[Anubis+] Failed to load window icon {}", resource, var17);
+            return buffer;
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis+] Failed to load window icon {}", resource, e);
             return null;
         }
     }

@@ -57,16 +57,16 @@ final class WinRt {
     static Pointer activationFactory(String runtimeClass, GUID iid) {
         Pointer name = createString(runtimeClass);
 
-        Pointer var4;
+        Pointer pointer2;
         try {
             PointerByReference factory = new PointerByReference();
             check(WinRt.Combase.INSTANCE.RoGetActivationFactory(name, iid.getPointer(), factory), "RoGetActivationFactory(" + runtimeClass + ")");
-            var4 = owned(factory.getValue(), "RoGetActivationFactory(" + runtimeClass + ")");
+            pointer2 = owned(factory.getValue(), "RoGetActivationFactory(" + runtimeClass + ")");
         } finally {
             WinRt.Combase.INSTANCE.WindowsDeleteString(name);
         }
 
-        return var4;
+        return pointer2;
     }
 
     static int invoke(Pointer self, int slot, Object... args) {
@@ -114,14 +114,14 @@ final class WinRt {
         if (hstring == null) {
             return "";
         } else {
-            String var5;
+            String str;
             try {
-                var5 = readString(hstring);
+                str = readString(hstring);
             } finally {
                 WinRt.Combase.INSTANCE.WindowsDeleteString(hstring);
             }
 
-            return var5;
+            return str;
         }
     }
 
@@ -197,7 +197,7 @@ final class WinRt {
 
                     try {
                         Thread.sleep(pause);
-                    } catch (InterruptedException var15) {
+                    } catch (InterruptedException ignored) {
                         invoke(info, 9);
                         Thread.currentThread().interrupt();
                         throw new WinRt.WinRtException(step + " interrupted", -2147467260);
@@ -243,17 +243,17 @@ final class WinRt {
     interface Combase extends StdCallLibrary {
         WinRt.Combase INSTANCE = (WinRt.Combase)Native.load("combase", WinRt.Combase.class);
 
-        int RoInitialize(int var1);
+        int RoInitialize(int val);
 
         void RoUninitialize();
 
-        int RoGetActivationFactory(Pointer var1, Pointer var2, PointerByReference var3);
+        int RoGetActivationFactory(Pointer pointer2, Pointer pointer3, PointerByReference pointerByReference);
 
-        int WindowsCreateString(WString var1, int var2, PointerByReference var3);
+        int WindowsCreateString(WString wString, int val, PointerByReference pointerByReference);
 
-        int WindowsDeleteString(Pointer var1);
+        int WindowsDeleteString(Pointer pointer2);
 
-        Pointer WindowsGetStringRawBuffer(Pointer var1, IntByReference var2);
+        Pointer WindowsGetStringRawBuffer(Pointer pointer2, IntByReference intByReference);
     }
 
     @Environment(EnvType.CLIENT)

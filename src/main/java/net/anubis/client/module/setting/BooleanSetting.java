@@ -40,7 +40,7 @@ public final class BooleanSetting extends Setting {
         if (element != null && element.isJsonPrimitive()) {
             try {
                 this.value.set(element.getAsBoolean());
-            } catch (RuntimeException var3) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

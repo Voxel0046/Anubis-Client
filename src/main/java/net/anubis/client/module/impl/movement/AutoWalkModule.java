@@ -15,18 +15,18 @@ import net.anubis.client.module.setting.BooleanSetting;
 import net.anubis.client.module.setting.ModeSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_11908;
-import net.minecraft.class_11909;
-import net.minecraft.class_11910;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_315;
-import net.minecraft.class_3675;
-import net.minecraft.class_4076;
-import net.minecraft.class_638;
-import net.minecraft.class_746;
-import net.minecraft.class_3675.class_306;
-import net.minecraft.class_3675.class_307;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.input.MouseInput;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.InputUtil.Key;
+import net.minecraft.client.util.InputUtil.Type;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.math.ChunkSectionPos;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
@@ -66,13 +66,13 @@ public final class AutoWalkModule extends ClientModule {
     }
 
     private void onPreTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.field_1687 != null) {
-            if (this.disableOnY.get() && player.field_6036 != player.method_23318()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.world != null) {
+            if (this.disableOnY.get() && player.lastY != player.getY()) {
                 this.requestDisable();
             } else {
-                this.keyFor(mc.field_1690).method_23481(true);
+                this.keyFor(mc.options).setPressed(true);
             }
         }
     }
@@ -80,14 +80,14 @@ public final class AutoWalkModule extends ClientModule {
     private void onKey(KeyInputEvent event) {
         if (event.action == 1 && this.disableOnInput.get()) {
             if (event.key != -1) {
-                class_315 options = class_310.method_1551().field_1690;
-                class_11908 key = new class_11908(event.key, event.scancode, event.mods);
-                if (options.field_1894.method_1417(key)
-                    || options.field_1881.method_1417(key)
-                    || options.field_1913.method_1417(key)
-                    || options.field_1849.method_1417(key)
-                    || options.field_1832.method_1417(key)
-                    || options.field_1903.method_1417(key)) {
+                GameOptions options = MinecraftClient.getInstance().options;
+                KeyInput key = new KeyInput(event.key, event.scancode, event.mods);
+                if (options.forwardKey.matchesKey(key)
+                    || options.backKey.matchesKey(key)
+                    || options.leftKey.matchesKey(key)
+                    || options.rightKey.matchesKey(key)
+                    || options.sneakKey.matchesKey(key)
+                    || options.jumpKey.matchesKey(key)) {
                     this.onMovementInput();
                 }
             }
@@ -96,34 +96,34 @@ public final class AutoWalkModule extends ClientModule {
 
     private void onMouseButton(MouseInputEvent event) {
         if (event.action == 1 && this.disableOnInput.get()) {
-            class_315 options = class_310.method_1551().field_1690;
-            class_11909 click = new class_11909(0.0, 0.0, new class_11910(event.button, event.mods));
-            if (options.field_1894.method_1433(click)
-                || options.field_1881.method_1433(click)
-                || options.field_1913.method_1433(click)
-                || options.field_1849.method_1433(click)
-                || options.field_1832.method_1433(click)
-                || options.field_1903.method_1433(click)) {
+            GameOptions options = MinecraftClient.getInstance().options;
+            Click click = new Click(0.0, 0.0, new MouseInput(event.button, event.mods));
+            if (options.forwardKey.matchesMouse(click)
+                || options.backKey.matchesMouse(click)
+                || options.leftKey.matchesMouse(click)
+                || options.rightKey.matchesMouse(click)
+                || options.sneakKey.matchesMouse(click)
+                || options.jumpKey.matchesMouse(click)) {
                 this.onMovementInput();
             }
         }
     }
 
     private void onMovementInput() {
-        if (class_310.method_1551().field_1755 == null) {
+        if (MinecraftClient.getInstance().currentScreen == null) {
             this.requestDisable();
         }
     }
 
     private void onPlayerMove(PlayerMoveEvent event) {
         if (this.waitForChunks.get()) {
-            class_310 mc = class_310.method_1551();
-            class_746 player = mc.field_1724;
-            class_638 level = mc.field_1687;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            ClientPlayerEntity player = mc.player;
+            ClientWorld level = mc.world;
             if (player != null && level != null) {
-                int chunkX = class_4076.method_42615(player.method_23317() + event.x * 2.0);
-                int chunkZ = class_4076.method_42615(player.method_23321() + event.z * 2.0);
-                if (!level.method_2935().method_12123(chunkX, chunkZ)) {
+                int chunkX = ChunkSectionPos.getSectionCoordFloored(player.getX() + event.x * 2.0);
+                int chunkZ = ChunkSectionPos.getSectionCoordFloored(player.getZ() + event.z * 2.0);
+                if (!level.getChunkManager().isChunkLoaded(chunkX, chunkZ)) {
                     event.x = 0.0;
                     event.z = 0.0;
                 }
@@ -131,26 +131,26 @@ public final class AutoWalkModule extends ClientModule {
         }
     }
 
-    private class_304 keyFor(class_315 options) {
-        String var2 = this.direction.get();
+    private KeyBinding keyFor(GameOptions options) {
+        String str = this.direction.get();
 
-        return switch (var2) {
-            case "Backwards" -> options.field_1881;
-            case "Left" -> options.field_1913;
-            case "Right" -> options.field_1849;
-            default -> options.field_1894;
+        return switch (str) {
+            case "Backwards" -> options.backKey;
+            case "Left" -> options.leftKey;
+            case "Right" -> options.rightKey;
+            default -> options.forwardKey;
         };
     }
 
     private static void releaseKeys() {
-        class_310 mc = class_310.method_1551();
-        class_315 options = mc.field_1690;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        GameOptions options = mc.options;
         if (options != null) {
-            boolean inGame = mc.field_1755 == null && !isFreecamActive();
-            restore(mc, options.field_1894, inGame);
-            restore(mc, options.field_1881, inGame);
-            restore(mc, options.field_1913, inGame);
-            restore(mc, options.field_1849, inGame);
+            boolean inGame = mc.currentScreen == null && !isFreecamActive();
+            restore(mc, options.forwardKey, inGame);
+            restore(mc, options.backKey, inGame);
+            restore(mc, options.leftKey, inGame);
+            restore(mc, options.rightKey, inGame);
         }
     }
 
@@ -159,20 +159,20 @@ public final class AutoWalkModule extends ClientModule {
         return freecam != null && freecam.isEnabled();
     }
 
-    private static void restore(class_310 mc, class_304 mapping, boolean inGame) {
-        mapping.method_23481(inGame && isPhysicallyHeld(mc, mapping));
+    private static void restore(MinecraftClient mc, KeyBinding mapping, boolean inGame) {
+        mapping.setPressed(inGame && isPhysicallyHeld(mc, mapping));
     }
 
-    private static boolean isPhysicallyHeld(class_310 mc, class_304 mapping) {
-        if (mapping.method_1415()) {
+    private static boolean isPhysicallyHeld(MinecraftClient mc, KeyBinding mapping) {
+        if (mapping.isUnbound()) {
             return false;
         } else {
-            class_306 key = class_3675.method_15981(mapping.method_1428());
-            class_307 type = key.method_1442();
-            if (type == class_307.field_1668) {
-                return AnubisKeyPolling.isKeyDown(mc.method_22683(), key.method_1444());
+            Key key = InputUtil.fromTranslationKey(mapping.getBoundKeyTranslationKey());
+            Type type = key.getCategory();
+            if (type == Type.KEYSYM) {
+                return AnubisKeyPolling.isKeyDown(mc.getWindow(), key.getCode());
             } else {
-                return type == class_307.field_1672 ? GLFW.glfwGetMouseButton(mc.method_22683().method_4490(), key.method_1444()) == 1 : false;
+                return type == Type.MOUSE ? GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key.getCode()) == 1 : false;
             }
         }
     }

@@ -13,9 +13,9 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.module.setting.StringSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_7439;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
 
 @Environment(EnvType.CLIENT)
 public final class TpMacroModule extends ClientModule {
@@ -72,12 +72,12 @@ public final class TpMacroModule extends ClientModule {
 
     @EventHandler
     public void onPacket(PacketReceiveNettyEvent event) {
-        if (event.packet instanceof class_7439 chat && chat.comp_763() != null) {
-            Matcher wait = RATE_LIMIT.matcher(ServerText.normalize(chat.comp_763().getString()));
+        if (event.packet instanceof GameMessageS2CPacket chat && chat.content() != null) {
+            Matcher wait = RATE_LIMIT.matcher(ServerText.normalize(chat.content().getString()));
             if (wait.find()) {
                 try {
                     this.holdUntil = System.currentTimeMillis() + (long)Math.ceil(Double.parseDouble(wait.group(1)) * 1000.0) + 80L;
-                } catch (NumberFormatException var5) {
+                } catch (NumberFormatException ignored) {
                 }
             }
         }
@@ -85,13 +85,13 @@ public final class TpMacroModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.method_1562() != null && !player.method_29504()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.getNetworkHandler() != null && !player.isDead()) {
             this.confirm.tick(mc);
             long now = System.currentTimeMillis();
             if (now >= this.nextAt && now >= this.holdUntil) {
-                player.field_3944.method_45730(this.command.get() + " " + this.target.get().trim());
+                player.networkHandler.sendChatCommand(this.command.get() + " " + this.target.get().trim());
                 this.sent++;
                 this.nextAt = now + (long)(this.interval.get() * 1000.0F);
             }

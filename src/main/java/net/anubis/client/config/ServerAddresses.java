@@ -46,7 +46,7 @@ public final class ServerAddresses {
 
                         return new ServerAddresses.Address(host, parsed.getPort());
                     }
-                } catch (IllegalStateException | IllegalArgumentException var4) {
+                } catch (IllegalStateException | IllegalArgumentException ignored) {
                     return null;
                 }
             } else {
@@ -83,7 +83,7 @@ public final class ServerAddresses {
 
             try {
                 return InternetDomainName.from(rest).isUnderPublicSuffix() ? rest : host;
-            } catch (IllegalArgumentException var4) {
+            } catch (IllegalArgumentException ignored) {
                 return rest.indexOf(46) > 0 ? rest : host;
             }
         } else {

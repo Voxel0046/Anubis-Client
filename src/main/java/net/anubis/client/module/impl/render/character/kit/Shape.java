@@ -18,7 +18,7 @@ public abstract class Shape {
     protected Shape() {
     }
 
-    public abstract float distance(float var1, float var2, float var3);
+    public abstract float distance(float f2, float f3, float f4);
 
     float distance(float x, float y, float z, float limit) {
         return this.distance(x, y, z);

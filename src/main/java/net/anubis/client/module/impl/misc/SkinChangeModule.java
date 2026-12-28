@@ -21,12 +21,12 @@ import net.anubis.client.module.ModuleCategory;
 import net.anubis.client.module.setting.StringSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10538;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_7920;
-import net.minecraft.class_8685;
-import net.minecraft.class_12079.class_12081;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.PlayerSkinTextureDownloader;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.AssetInfo.TextureAsset;
+import net.minecraft.util.Identifier;
 
 @Environment(EnvType.CLIENT)
 public final class SkinChangeModule extends ClientModule {
@@ -88,7 +88,7 @@ public final class SkinChangeModule extends ClientModule {
     }
 
     private void loadFromUsername(String username, boolean isSelf) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         CompletableFuture.runAsync(
             () -> {
                 try {
@@ -104,12 +104,12 @@ public final class SkinChangeModule extends ClientModule {
                         return;
                     }
 
-                    class_2960 id = isSelf ? class_2960.method_60655("anubis", "skin/self") : class_2960.method_60655("anubis", "skin/others");
-                    Path cacheDir = mc.field_1697.toPath().resolve("cache/anubis_skins");
+                    Identifier id = isSelf ? Identifier.of("anubis", "skin/self") : Identifier.of("anubis", "skin/others");
+                    Path cacheDir = mc.runDirectory.toPath().resolve("cache/anubis_skins");
 
                     try {
                         Files.createDirectories(cacheDir);
-                    } catch (IOException var9) {
+                    } catch (IOException ignored) {
                     }
 
                     Path cachePath = cacheDir.resolve((isSelf ? "self_" : "others_") + uuid + ".png");
@@ -120,7 +120,7 @@ public final class SkinChangeModule extends ClientModule {
                             ),
                             mc
                         );
-                } catch (Exception var10) {
+                } catch (Exception ignored) {
                     mc.execute(() -> this.finishLoad(username, isSelf, null));
                 }
             }
@@ -148,17 +148,17 @@ public final class SkinChangeModule extends ClientModule {
         }
     }
 
-    private static CompletableFuture<class_12081> registerSkin(class_2960 id, Path cachePath, String url) {
-        class_310 mc = class_310.method_1551();
-        class_10538 downloader = new class_10538(mc.method_1487(), mc.method_1531(), mc);
-        return downloader.method_65861(id, cachePath, url, true);
+    private static CompletableFuture<TextureAsset> registerSkin(Identifier id, Path cachePath, String url) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        PlayerSkinTextureDownloader downloader = new PlayerSkinTextureDownloader(mc.getNetworkProxy(), mc.getTextureManager(), mc);
+        return downloader.downloadAndRegisterTexture(id, cachePath, url, true);
     }
 
     private static String fetchUUID(String username) throws Exception {
         HttpURLConnection conn = openGet("https://api.mojang.com/users/profiles/minecraft/" + username);
         int status = conn.getResponseCode();
         if (status != 204 && status != 404) {
-            String var7;
+            String str;
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
                 StringBuilder sb = new StringBuilder();
 
@@ -168,10 +168,10 @@ public final class SkinChangeModule extends ClientModule {
                 }
 
                 JsonObject obj = JsonParser.parseString(sb.toString()).getAsJsonObject();
-                var7 = obj.get("id").getAsString();
+                str = obj.get("id").getAsString();
             }
 
-            return var7;
+            return str;
         } else {
             return null;
         }
@@ -208,7 +208,7 @@ public final class SkinChangeModule extends ClientModule {
                     JsonObject skin = textures.getAsJsonObject("SKIN");
                     JsonObject metadata = skin.has("metadata") ? skin.getAsJsonObject("metadata") : null;
                     String model = metadata != null && metadata.has("model") ? metadata.get("model").getAsString() : null;
-                    return new SkinChangeModule.SkinSource(skin.get("url").getAsString(), class_7920.method_74671(model));
+                    return new SkinChangeModule.SkinSource(skin.get("url").getAsString(), PlayerSkinType.byModelMetadata(model));
                 }
             }
 
@@ -224,44 +224,44 @@ public final class SkinChangeModule extends ClientModule {
         return conn;
     }
 
-    public class_8685 skinFor(int entityId, class_8685 original) {
-        class_310 mc = class_310.method_1551();
-        return this.skinFor(mc.field_1724 != null && entityId == mc.field_1724.method_5628(), original);
+    public SkinTextures skinFor(int entityId, SkinTextures original) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return this.skinFor(mc.player != null && entityId == mc.player.getId(), original);
     }
 
-    public class_8685 skinFor(UUID profileId, class_8685 original) {
-        class_310 mc = class_310.method_1551();
-        return this.skinFor(mc.field_1724 != null && mc.field_1724.method_5667().equals(profileId), original);
+    public SkinTextures skinFor(UUID profileId, SkinTextures original) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return this.skinFor(mc.player != null && mc.player.getUuid().equals(profileId), original);
     }
 
-    private class_8685 skinFor(boolean isSelf, class_8685 original) {
+    private SkinTextures skinFor(boolean isSelf, SkinTextures original) {
         SkinChangeModule.CustomSkin custom = isSelf ? this.selfSkin : this.othersSkin;
         return custom == null ? original : (isSelf ? this.selfSwaps : this.othersSwaps).swap(original, custom);
     }
 
     @Environment(EnvType.CLIENT)
-    private record CustomSkin(class_12081 body, class_7920 model) {
+    private record CustomSkin(TextureAsset body, PlayerSkinType model) {
     }
 
     @Environment(EnvType.CLIENT)
-    private record SkinSource(String url, class_7920 model) {
+    private record SkinSource(String url, PlayerSkinType model) {
     }
 
     @Environment(EnvType.CLIENT)
     private static final class SwapCache {
         private static final int MAX = 256;
-        private final Map<class_8685, class_8685> swapped = new IdentityHashMap<>();
+        private final Map<SkinTextures, SkinTextures> swapped = new IdentityHashMap<>();
         private SkinChangeModule.CustomSkin wearing;
 
-        class_8685 swap(class_8685 original, SkinChangeModule.CustomSkin custom) {
+        SkinTextures swap(SkinTextures original, SkinChangeModule.CustomSkin custom) {
             if (custom != this.wearing || this.swapped.size() >= 256) {
                 this.swapped.clear();
                 this.wearing = custom;
             }
 
-            class_8685 skin = this.swapped.get(original);
+            SkinTextures skin = this.swapped.get(original);
             if (skin == null) {
-                skin = new class_8685(custom.body(), original.comp_1627(), original.comp_1628(), custom.model(), original.comp_1630());
+                skin = new SkinTextures(custom.body(), original.cape(), original.elytra(), custom.model(), original.secure());
                 this.swapped.put(original, skin);
             }
 

@@ -6,7 +6,7 @@ import net.anubis.client.module.setting.BooleanSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 public final class ZoomModule extends ClientModule {
@@ -39,9 +39,9 @@ public final class ZoomModule extends ClientModule {
     protected void onEnable() {
         target = this.zoom.get();
         if (this.cinematic.get()) {
-            class_310 mc = class_310.method_1551();
-            this.smoothBefore = mc.field_1690.field_1914;
-            mc.field_1690.field_1914 = true;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            this.smoothBefore = mc.options.smoothCameraEnabled;
+            mc.options.smoothCameraEnabled = true;
             this.smoothPushed = true;
         }
     }
@@ -50,7 +50,7 @@ public final class ZoomModule extends ClientModule {
     protected void onDisable() {
         target = 1.0F;
         if (this.smoothPushed) {
-            class_310.method_1551().field_1690.field_1914 = this.smoothBefore;
+            MinecraftClient.getInstance().options.smoothCameraEnabled = this.smoothBefore;
             this.smoothPushed = false;
         }
     }

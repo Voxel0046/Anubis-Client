@@ -3,10 +3,10 @@ package net.anubis.client.module.impl.render.character;
 import net.anubis.client.module.impl.render.character.kit.Lights;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_638;
-import net.minecraft.class_2874.class_12325;
-import net.minecraft.class_308.class_11274;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.DiffuseLighting.Type;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.world.dimension.DimensionType.CardinalLightType;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -23,28 +23,28 @@ public final class CharacterLighting {
             .rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
             .rotateYXZ((float) (-Math.PI / 8), (float) (Math.PI * 3.0 / 4.0), 0.0F)
     );
-    private static class_11274 entry = class_11274.field_60025;
+    private static Type entry = Type.LEVEL;
 
     private CharacterLighting() {
     }
 
-    public static void setup(class_11274 current) {
+    public static void setup(Type current) {
         entry = current;
     }
 
     static Lights current() {
         return switch (entry) {
-            case field_60025 -> nether() ? NETHER : Lights.WORLD;
-            case field_60026 -> ITEMS_FLAT;
-            case field_60027 -> ITEMS_3D;
-            case field_60028, field_60029 -> INVENTORY;
+            case LEVEL -> nether() ? NETHER : Lights.WORLD;
+            case ITEMS_FLAT -> ITEMS_FLAT;
+            case ITEMS_3D -> ITEMS_3D;
+            case ENTITY_IN_UI, PLAYER_SKIN -> INVENTORY;
             default -> throw new MatchException(null, null);
         };
     }
 
     private static boolean nether() {
-        class_638 level = class_310.method_1551().field_1687;
-        return level != null && level.method_8597().comp_5221() == class_12325.field_64381;
+        ClientWorld level = MinecraftClient.getInstance().world;
+        return level != null && level.getDimension().cardinalLightType() == CardinalLightType.NETHER;
     }
 
     private static Lights transformed(Matrix4f matrix) {

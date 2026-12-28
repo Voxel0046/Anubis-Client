@@ -3,31 +3,31 @@ package net.anubis.client.util.staff;
 import net.anubis.client.gui.DonutGoliathMapData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1937;
-import net.minecraft.class_310;
-import net.minecraft.class_634;
-import net.minecraft.class_638;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.world.World;
 
 @Environment(EnvType.CLIENT)
 public final class ShardTracker {
     private static final int OFF_MAP = Integer.MIN_VALUE;
-    private class_638 level;
-    private class_746 self;
+    private ClientWorld level;
+    private ClientPlayerEntity self;
     private String brand;
     private int goliath = Integer.MIN_VALUE;
 
-    public boolean moved(class_310 mc) {
-        class_638 nowLevel = mc.field_1687;
-        class_746 nowSelf = mc.field_1724;
+    public boolean moved(MinecraftClient mc) {
+        ClientWorld nowLevel = mc.world;
+        ClientPlayerEntity nowSelf = mc.player;
         if (nowLevel != null && nowSelf != null) {
-            class_634 connection = mc.method_1562();
-            String nowBrand = connection == null ? null : connection.method_52790();
+            ClientPlayNetworkHandler connection = mc.getNetworkHandler();
+            String nowBrand = connection == null ? null : connection.getBrand();
             int nowGoliath = goliath(nowLevel, nowSelf);
             boolean moved = this.level != null
                 && (
                     nowLevel != this.level
-                        || nowSelf != this.self && !this.self.method_29504()
+                        || nowSelf != this.self && !this.self.isDead()
                         || nowGoliath != this.goliath
                         || nowBrand != null && this.brand != null && !nowBrand.equals(this.brand)
                 );
@@ -49,7 +49,7 @@ public final class ShardTracker {
         this.goliath = Integer.MIN_VALUE;
     }
 
-    private static int goliath(class_638 level, class_746 self) {
-        return level.method_27983() != class_1937.field_25179 ? Integer.MIN_VALUE : DonutGoliathMapData.goliathAt(self.method_23317(), self.method_23321());
+    private static int goliath(ClientWorld level, ClientPlayerEntity self) {
+        return level.getRegistryKey() != World.OVERWORLD ? Integer.MIN_VALUE : DonutGoliathMapData.goliathAt(self.getX(), self.getZ());
     }
 }

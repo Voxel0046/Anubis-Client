@@ -1,23 +1,23 @@
 package net.anubis.client.module.impl.movement.elytrafly;
 
-import com.example.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
+import net.anubis.client.mixin.AccessorElytraFlyMultiPlayerGameMode;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10192;
-import net.minecraft.class_1304;
-import net.minecraft.class_1661;
-import net.minecraft.class_1703;
-import net.minecraft.class_1713;
-import net.minecraft.class_1792;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2371;
-import net.minecraft.class_2815;
-import net.minecraft.class_310;
-import net.minecraft.class_636;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.collection.DefaultedList;
 
 @Environment(EnvType.CLIENT)
 public final class ElytraFlyInventory {
@@ -28,20 +28,20 @@ public final class ElytraFlyInventory {
     private ElytraFlyInventory() {
     }
 
-    public static int find(Predicate<class_1799> isGood) {
-        class_746 player = class_310.method_1551().field_1724;
-        return player == null ? -1 : find(isGood, 0, player.method_31548().method_5439() - 1);
+    public static int find(Predicate<ItemStack> isGood) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        return player == null ? -1 : find(isGood, 0, player.getInventory().size() - 1);
     }
 
-    public static int find(Predicate<class_1799> isGood, int start, int end) {
-        class_746 player = class_310.method_1551().field_1724;
+    public static int find(Predicate<ItemStack> isGood, int start, int end) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             return -1;
         } else {
-            class_1661 inventory = player.method_31548();
+            PlayerInventory inventory = player.getInventory();
 
             for (int i = start; i <= end; i++) {
-                if (isGood.test(inventory.method_5438(i))) {
+                if (isGood.test(inventory.getStack(i))) {
                     return i;
                 }
             }
@@ -50,14 +50,14 @@ public final class ElytraFlyInventory {
         }
     }
 
-    public static int findInHotbar(Predicate<class_1799> isGood) {
-        class_746 player = class_310.method_1551().field_1724;
+    public static int findInHotbar(Predicate<ItemStack> isGood) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             return -1;
-        } else if (isGood.test(player.method_6079())) {
+        } else if (isGood.test(player.getOffHandStack())) {
             return 40;
         } else {
-            return isGood.test(player.method_6047()) ? player.method_31548().method_67532() : find(isGood, 0, 8);
+            return isGood.test(player.getMainHandStack()) ? player.getInventory().getSelectedSlot() : find(isGood, 0, 8);
         }
     }
 
@@ -66,35 +66,35 @@ public final class ElytraFlyInventory {
     }
 
     public static void moveToHotbar(int fromIndex, int hotbarSlot) {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
             move(player, indexToId(player, fromIndex), indexToId(player, hotbarSlot));
         }
     }
 
     public static void moveToChest(int fromIndex) {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
             int fromId = indexToId(player, fromIndex);
             move(player, fromId, fromId == -1 ? -1 : 6);
         }
     }
 
-    private static void move(class_746 player, int fromId, int toId) {
-        class_636 gameMode = class_310.method_1551().field_1761;
+    private static void move(ClientPlayerEntity player, int fromId, int toId) {
+        ClientPlayerInteractionManager gameMode = MinecraftClient.getInstance().interactionManager;
         if (gameMode != null && fromId != -1 && toId != -1) {
-            class_1703 menu = player.field_7512;
-            boolean hadEmptyCursor = menu.method_34255().method_7960();
-            gameMode.method_2906(menu.field_7763, fromId, 0, class_1713.field_7790, player);
-            gameMode.method_2906(menu.field_7763, toId, 0, class_1713.field_7790, player);
-            if (hadEmptyCursor && !menu.method_34255().method_7960()) {
-                gameMode.method_2906(menu.field_7763, fromId, 0, class_1713.field_7790, player);
+            ScreenHandler menu = player.currentScreenHandler;
+            boolean hadEmptyCursor = menu.getCursorStack().isEmpty();
+            gameMode.clickSlot(menu.syncId, fromId, 0, SlotActionType.PICKUP, player);
+            gameMode.clickSlot(menu.syncId, toId, 0, SlotActionType.PICKUP, player);
+            if (hadEmptyCursor && !menu.getCursorStack().isEmpty()) {
+                gameMode.clickSlot(menu.syncId, fromId, 0, SlotActionType.PICKUP, player);
             }
         }
     }
 
-    private static int indexToId(class_746 player, int index) {
-        if (player.field_7512 != player.field_7498) {
+    private static int indexToId(ClientPlayerEntity player, int index) {
+        if (player.currentScreenHandler != player.playerScreenHandler) {
             return -1;
         } else if (index >= 0 && index <= 8) {
             return 36 + index;
@@ -111,17 +111,17 @@ public final class ElytraFlyInventory {
         if (slot == 40) {
             return true;
         } else if (slot >= 0 && slot <= 8) {
-            class_310 mc = class_310.method_1551();
-            class_746 player = mc.field_1724;
-            if (player != null && mc.field_1761 != null) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            ClientPlayerEntity player = mc.player;
+            if (player != null && mc.interactionManager != null) {
                 if (swapBack && previousSlot == -1) {
-                    previousSlot = player.method_31548().method_67532();
+                    previousSlot = player.getInventory().getSelectedSlot();
                 } else if (!swapBack) {
                     previousSlot = -1;
                 }
 
-                player.method_31548().method_61496(slot);
-                ((AccessorElytraFlyMultiPlayerGameMode)mc.field_1761).anubis$elytraFlySyncSelected();
+                player.getInventory().setSelectedSlot(slot);
+                ((AccessorElytraFlyMultiPlayerGameMode)mc.interactionManager).anubis$elytraFlySyncSelected();
                 return true;
             } else {
                 return false;
@@ -142,13 +142,13 @@ public final class ElytraFlyInventory {
     }
 
     public static void chestSwap() {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
-            class_1799 current = player.method_6118(class_1304.field_6174);
-            class_10192 equippable = (class_10192)current.method_58694(class_9334.field_54196);
-            if (current.method_57826(class_9334.field_54197)) {
+            ItemStack current = player.getEquippedStack(EquipmentSlot.CHEST);
+            EquippableComponent equippable = (EquippableComponent)current.get(DataComponentTypes.EQUIPPABLE);
+            if (current.contains(DataComponentTypes.GLIDER)) {
                 equipChestplate(player);
-            } else if (equippable != null && equippable.comp_3174().method_5927() == class_1304.field_6174.method_5927()) {
+            } else if (equippable != null && equippable.slot().getEntitySlotId() == EquipmentSlot.CHEST.getEntitySlotId()) {
                 equipElytra(player);
             } else if (!equipChestplate(player)) {
                 equipElytra(player);
@@ -156,15 +156,15 @@ public final class ElytraFlyInventory {
         }
     }
 
-    private static boolean equipChestplate(class_746 player) {
-        class_2371<class_1799> items = player.method_31548().method_67533();
+    private static boolean equipChestplate(ClientPlayerEntity player) {
+        DefaultedList<ItemStack> items = player.getInventory().getMainStacks();
         int bestSlot = -1;
 
         for (int i = 0; i < items.size(); i++) {
-            class_1792 item = ((class_1799)items.get(i)).method_7909();
-            if (item == class_1802.field_8058) {
+            Item item = ((ItemStack)items.get(i)).getItem();
+            if (item == Items.DIAMOND_CHESTPLATE) {
                 bestSlot = i;
-            } else if (item == class_1802.field_22028) {
+            } else if (item == Items.NETHERITE_CHESTPLATE) {
                 bestSlot = i;
                 break;
             }
@@ -177,21 +177,21 @@ public final class ElytraFlyInventory {
         return bestSlot != -1;
     }
 
-    private static void equipElytra(class_746 player) {
-        class_2371<class_1799> items = player.method_31548().method_67533();
+    private static void equipElytra(ClientPlayerEntity player) {
+        DefaultedList<ItemStack> items = player.getInventory().getMainStacks();
 
         for (int i = 0; i < items.size(); i++) {
-            if (((class_1799)items.get(i)).method_57826(class_9334.field_54197)) {
+            if (((ItemStack)items.get(i)).contains(DataComponentTypes.GLIDER)) {
                 equip(player, i);
                 break;
             }
         }
     }
 
-    private static void equip(class_746 player, int slot) {
+    private static void equip(ClientPlayerEntity player, int slot) {
         if (indexToId(player, slot) != -1) {
             moveToChest(slot);
-            player.field_3944.method_52787(new class_2815(0));
+            player.networkHandler.sendPacket(new CloseHandledScreenC2SPacket(0));
         }
     }
 }

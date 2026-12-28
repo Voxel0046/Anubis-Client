@@ -69,8 +69,8 @@ final class AuthHttp {
                 BodyHandlers.ofString(StandardCharsets.UTF_8)
             );
             return new AuthHttp.Reply(response.statusCode(), parse(response.body()), response.headers());
-        } catch (IOException var3) {
-            throw new AccountException("Couldn't reach " + URI.create(url).getHost() + " - check your connection", var3);
+        } catch (IOException ex) {
+            throw new AccountException("Couldn't reach " + URI.create(url).getHost() + " - check your connection", ex);
         }
     }
 
@@ -78,7 +78,7 @@ final class AuthHttp {
         try {
             JsonElement root = JsonParser.parseString(body);
             return root.isJsonObject() ? root.getAsJsonObject() : new JsonObject();
-        } catch (RuntimeException var2) {
+        } catch (RuntimeException ignored) {
             return new JsonObject();
         }
     }

@@ -32,46 +32,46 @@ import net.anubis.client.util.antivanish.AntiVanishText;
 import net.anubis.client.util.staff.ShardTracker;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1109;
-import net.minecraft.class_1297;
-import net.minecraft.class_1299;
-import net.minecraft.class_1657;
-import net.minecraft.class_1676;
-import net.minecraft.class_1934;
-import net.minecraft.class_2338;
-import net.minecraft.class_243;
-import net.minecraft.class_2561;
-import net.minecraft.class_2588;
-import net.minecraft.class_2596;
-import net.minecraft.class_2639;
-import net.minecraft.class_2664;
-import net.minecraft.class_2675;
-import net.minecraft.class_2680;
-import net.minecraft.class_2703;
-import net.minecraft.class_2739;
-import net.minecraft.class_2741;
-import net.minecraft.class_2765;
-import net.minecraft.class_2767;
-import net.minecraft.class_2805;
-import net.minecraft.class_2824;
-import net.minecraft.class_2846;
-import net.minecraft.class_2879;
-import net.minecraft.class_2885;
-import net.minecraft.class_2886;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_3414;
-import net.minecraft.class_3417;
-import net.minecraft.class_640;
-import net.minecraft.class_7439;
-import net.minecraft.class_7828;
-import net.minecraft.class_7923;
-import net.minecraft.class_2703.class_2705;
-import net.minecraft.class_2703.class_5893;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
+import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
+import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
+import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Action;
+import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Entry;
+import net.minecraft.network.packet.s2c.play.PlayerRemoveS2CPacket;
+import net.minecraft.registry.Registries;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
 
 @Environment(EnvType.CLIENT)
 public final class AntiVanishModule extends ClientModule {
-    private static final class_310 MC = class_310.method_1551();
+    private static final MinecraftClient MC = MinecraftClient.getInstance();
     private static final String PROBE_COMMAND = "minecraft:msg";
     private static final int SENSOR_RANGE = 64;
     private static final long SIGNAL_WINDOW_MS = 15000L;
@@ -126,7 +126,7 @@ public final class AntiVanishModule extends ClientModule {
     @Override
     protected void onEnable() {
         this.resetRuntime();
-        if (MC.field_1724 != null && MC.field_1687 != null) {
+        if (MC.player != null && MC.world != null) {
             this.trackListedPlayers();
         }
     }
@@ -138,14 +138,14 @@ public final class AntiVanishModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        if (MC.field_1724 != null && MC.field_1687 != null && MC.method_1562() != null) {
+        if (MC.player != null && MC.world != null && MC.getNetworkHandler() != null) {
             if (this.shard.moved(MC)) {
                 this.resetRuntime();
             }
 
             this.playPendingChime();
             this.tickCounter++;
-            if (MC.field_1724.field_7512 != MC.field_1724.field_7498) {
+            if (MC.player.currentScreenHandler != MC.player.playerScreenHandler) {
                 this.lastContainerActivityMs = System.currentTimeMillis();
             }
 
@@ -176,19 +176,19 @@ public final class AntiVanishModule extends ClientModule {
         this.handleOutbound(event.packet);
     }
 
-    private void handleOutbound(class_2596<?> packet) {
+    private void handleOutbound(Packet<?> packet) {
         if (packet != null) {
-            if (packet instanceof class_2885 useOn) {
+            if (packet instanceof PlayerInteractBlockC2SPacket useOn) {
                 this.lastLocalActionMs = System.currentTimeMillis();
-                if (useOn.method_12543() != null && useOn.method_12543().method_17777() != null) {
+                if (useOn.getBlockHitResult() != null && useOn.getBlockHitResult().getBlockPos() != null) {
                     long until = System.currentTimeMillis() + 6000L;
-                    class_2338 hit = useOn.method_12543().method_17777();
-                    class_2338 adjacent = hit.method_10093(useOn.method_12543().method_17780());
-                    this.selfPlacedBlocks.put(hit.method_10063(), until);
-                    this.selfPlacedBlocks.put(adjacent.method_10063(), until);
+                    BlockPos hit = useOn.getBlockHitResult().getBlockPos();
+                    BlockPos adjacent = hit.offset(useOn.getBlockHitResult().getSide());
+                    this.selfPlacedBlocks.put(hit.asLong(), until);
+                    this.selfPlacedBlocks.put(adjacent.asLong(), until);
                     String itemPath = "";
-                    if (MC.field_1724 != null && useOn.method_12546() != null) {
-                        class_2960 itemId = class_7923.field_41178.method_10221(MC.field_1724.method_5998(useOn.method_12546()).method_7909());
+                    if (MC.player != null && useOn.getHand() != null) {
+                        Identifier itemId = Registries.ITEM.getId(MC.player.getStackInHand(useOn.getHand()).getItem());
                         itemPath = AntiVanishHeuristics.path(itemId == null ? "" : itemId.toString());
                     }
 
@@ -196,16 +196,16 @@ public final class AntiVanishModule extends ClientModule {
                     markSelfMultiBlockFootprint(adjacent, itemPath, this.selfPlacedBlocks, until);
                 }
             } else {
-                if (packet instanceof class_2846 || packet instanceof class_2886 || packet instanceof class_2824 || packet instanceof class_2879) {
+                if (packet instanceof PlayerActionC2SPacket || packet instanceof PlayerInteractItemC2SPacket || packet instanceof PlayerInteractEntityC2SPacket || packet instanceof HandSwingC2SPacket) {
                     this.lastLocalActionMs = System.currentTimeMillis();
                 }
             }
         }
     }
 
-    static void markSelfMultiBlockFootprint(class_2338 pos, String path, Map<Long, Long> targets, long until) {
+    static void markSelfMultiBlockFootprint(BlockPos pos, String path, Map<Long, Long> targets, long until) {
         if (pos != null && targets != null) {
-            targets.put(pos.method_10063(), until);
+            targets.put(pos.asLong(), until);
             String id = path == null ? "" : path;
             boolean vertical = id.endsWith("_door") && !id.endsWith("trapdoor")
                 || id.contains("sunflower")
@@ -216,15 +216,15 @@ public final class AntiVanishModule extends ClientModule {
                 || id.contains("large_fern")
                 || id.contains("pitcher_plant");
             if (vertical) {
-                targets.put(pos.method_10084().method_10063(), until);
-                targets.put(pos.method_10074().method_10063(), until);
+                targets.put(pos.up().asLong(), until);
+                targets.put(pos.down().asLong(), until);
             }
 
             if (id.endsWith("_bed")) {
-                targets.put(pos.method_10069(1, 0, 0).method_10063(), until);
-                targets.put(pos.method_10069(-1, 0, 0).method_10063(), until);
-                targets.put(pos.method_10069(0, 0, 1).method_10063(), until);
-                targets.put(pos.method_10069(0, 0, -1).method_10063(), until);
+                targets.put(pos.add(1, 0, 0).asLong(), until);
+                targets.put(pos.add(-1, 0, 0).asLong(), until);
+                targets.put(pos.add(0, 0, 1).asLong(), until);
+                targets.put(pos.add(0, 0, -1).asLong(), until);
             }
         }
     }
@@ -236,46 +236,46 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean handleInbound(class_2596<?> packet) {
-        if (packet instanceof class_7828 remove) {
-            if (remove.comp_1105().size() < 4) {
-                for (UUID id : remove.comp_1105()) {
+    private boolean handleInbound(Packet<?> packet) {
+        if (packet instanceof PlayerRemoveS2CPacket remove) {
+            if (remove.profileIds().size() < 4) {
+                for (UUID id : remove.profileIds()) {
                     this.observations.offer(AntiVanishModule.Observation.tabRemove(id));
                 }
             }
-        } else if (packet instanceof class_2703 info && info.method_46327().contains(class_5893.field_40700)) {
+        } else if (packet instanceof PlayerListS2CPacket info && info.getActions().contains(Action.UPDATE_LISTED)) {
             int unlisted = 0;
 
-            for (class_2705 entry : info.method_46329()) {
-                if (entry != null && !entry.comp_1108()) {
+            for (Entry entry : info.getEntries()) {
+                if (entry != null && !entry.listed()) {
                     unlisted++;
                 }
             }
 
             if (unlisted > 0 && unlisted < 4) {
-                for (class_2705 entryx : info.method_46329()) {
-                    if (entryx != null && !entryx.comp_1108()) {
-                        this.observations.offer(AntiVanishModule.Observation.tabHide(entryx.comp_1106()));
+                for (Entry entryx : info.getEntries()) {
+                    if (entryx != null && !entryx.listed()) {
+                        this.observations.offer(AntiVanishModule.Observation.tabHide(entryx.profileId()));
                     }
                 }
             }
-        } else if (packet instanceof class_2703 info && info.method_46327().contains(class_5893.field_29137)) {
+        } else if (packet instanceof PlayerListS2CPacket info && info.getActions().contains(Action.UPDATE_GAME_MODE)) {
             this.queueGamemodeUpdates(info);
-        } else if (packet instanceof class_7439 chat) {
-            String text = chat.comp_763() == null ? "" : chat.comp_763().getString();
+        } else if (packet instanceof GameMessageS2CPacket chat) {
+            String text = chat.content() == null ? "" : chat.content().getString();
             if (!text.isBlank()) {
                 this.observations.offer(AntiVanishModule.Observation.systemChat(text));
             }
 
-            String departedName = departedPlayerName(chat.comp_763());
+            String departedName = departedPlayerName(chat.content());
             if (!departedName.isBlank()) {
                 this.observations.offer(AntiVanishModule.Observation.playerLeft(departedName));
             }
         } else {
-            if (packet instanceof class_2639 suggestions && this.completionRequestIds.remove(suggestions.comp_2262())) {
+            if (packet instanceof CommandSuggestionsS2CPacket suggestions && this.completionRequestIds.remove(suggestions.id())) {
                 List<String> names = new ArrayList<>();
 
-                for (Suggestion suggestion : suggestions.method_11397().getList()) {
+                for (Suggestion suggestion : suggestions.getSuggestions().getList()) {
                     String textx = suggestion.getText();
                     if (textx != null && !textx.isBlank()) {
                         names.add(textx.trim());
@@ -286,26 +286,26 @@ public final class AntiVanishModule extends ClientModule {
                 return true;
             }
 
-            if (packet instanceof class_2739 metadata) {
-                this.observations.offer(AntiVanishModule.Observation.entityMetadata(metadata.comp_1127()));
-            } else if (packet instanceof class_2664 explosion) {
-                this.observations.offer(AntiVanishModule.Observation.explosion(explosion.comp_2883(), explosion.comp_4594()));
-            } else if (packet instanceof class_2765 sound) {
+            if (packet instanceof EntityTrackerUpdateS2CPacket metadata) {
+                this.observations.offer(AntiVanishModule.Observation.entityMetadata(metadata.id()));
+            } else if (packet instanceof ExplosionS2CPacket explosion) {
+                this.observations.offer(AntiVanishModule.Observation.explosion(explosion.center(), explosion.radius()));
+            } else if (packet instanceof PlaySoundFromEntityS2CPacket sound) {
                 this.observations
-                    .offer(AntiVanishModule.Observation.entitySound(sound.method_11883(), soundId(((class_3414)sound.method_11882().comp_349()).comp_3319())));
-            } else if (packet instanceof class_2675 particles) {
-                class_2960 id = class_7923.field_41180.method_10221(particles.method_11551().method_10295());
+                    .offer(AntiVanishModule.Observation.entitySound(sound.getEntityId(), soundId(((SoundEvent)sound.getSound().value()).id())));
+            } else if (packet instanceof ParticleS2CPacket particles) {
+                Identifier id = Registries.PARTICLE_TYPE.getId(particles.getParameters().getType());
                 this.observations
                     .offer(
                         AntiVanishModule.Observation.position(
                             AntiVanishModule.ObservationType.PARTICLE,
-                            particles.method_11544(),
-                            particles.method_11547(),
-                            particles.method_11546(),
+                            particles.getX(),
+                            particles.getY(),
+                            particles.getZ(),
                             id == null ? "" : id.toString()
                         )
                     );
-            } else if (packet instanceof class_2767 sound) {
+            } else if (packet instanceof PlaySoundS2CPacket sound) {
                 this.onSoundPacket(sound);
             }
         }
@@ -313,13 +313,13 @@ public final class AntiVanishModule extends ClientModule {
         return false;
     }
 
-    private void onSoundPacket(class_2767 packet) {
-        if (packet != null && packet.method_11894() != null && packet.method_11894().comp_349() != null) {
-            String id = soundId(((class_3414)packet.method_11894().comp_349()).comp_3319());
+    private void onSoundPacket(PlaySoundS2CPacket packet) {
+        if (packet != null && packet.getSound() != null && packet.getSound().value() != null) {
+            String id = soundId(((SoundEvent)packet.getSound().value()).id());
             this.observations
                 .offer(
                     AntiVanishModule.Observation.position(
-                        AntiVanishModule.ObservationType.POSITIONAL_SOUND, packet.method_11890(), packet.method_11889(), packet.method_11893(), id
+                        AntiVanishModule.ObservationType.POSITIONAL_SOUND, packet.getX(), packet.getY(), packet.getZ(), id
                     )
                 );
         }
@@ -449,15 +449,15 @@ public final class AntiVanishModule extends ClientModule {
     }
 
     private void trackListedPlayers() {
-        if (MC.method_1562() != null) {
+        if (MC.getNetworkHandler() != null) {
             long now = System.currentTimeMillis();
 
-            for (class_640 info : MC.method_1562().method_45732()) {
-                if (info != null && info.method_2966() != null && info.method_2966().id() != null) {
-                    UUID uuid = info.method_2966().id();
-                    if (MC.field_1724 == null || !MC.field_1724.method_5667().equals(uuid)) {
+            for (PlayerListEntry info : MC.getNetworkHandler().getListedPlayerListEntries()) {
+                if (info != null && info.getProfile() != null && info.getProfile().id() != null) {
+                    UUID uuid = info.getProfile().id();
+                    if (MC.player == null || !MC.player.getUuid().equals(uuid)) {
                         this.listedSinceMs.putIfAbsent(uuid, now);
-                        String name = info.method_2966().name();
+                        String name = info.getProfile().name();
                         if (name != null && !this.knownPlayers.containsKey(uuid)) {
                             this.knownPlayers.put(uuid, new AntiVanishModule.KnownPlayer(uuid, name));
                         }
@@ -472,9 +472,9 @@ public final class AntiVanishModule extends ClientModule {
             if (this.listedSinceMs.size() > 1024 || this.knownPlayers.size() > 1024) {
                 Set<UUID> connected = new HashSet<>();
 
-                for (class_640 infox : MC.method_1562().method_2880()) {
-                    if (infox != null && infox.method_2966() != null) {
-                        connected.add(infox.method_2966().id());
+                for (PlayerListEntry infox : MC.getNetworkHandler().getPlayerList()) {
+                    if (infox != null && infox.getProfile() != null) {
+                        connected.add(infox.getProfile().id());
                     }
                 }
 
@@ -494,7 +494,7 @@ public final class AntiVanishModule extends ClientModule {
     }
 
     private void handleTabRemoval(UUID uuid) {
-        if (uuid != null && !MC.field_1724.method_5667().equals(uuid)) {
+        if (uuid != null && !MC.player.getUuid().equals(uuid)) {
             String name = this.knownName(uuid);
             if (this.credibleSubject(uuid, name) && AntiVanishText.isPlausiblePlayerName(name)) {
                 this.pendingVanishes.removeIf(pending -> pending.uuid.equals(uuid));
@@ -504,7 +504,7 @@ public final class AntiVanishModule extends ClientModule {
     }
 
     private void handleTabHidden(UUID uuid) {
-        if (uuid != null && !MC.field_1724.method_5667().equals(uuid)) {
+        if (uuid != null && !MC.player.getUuid().equals(uuid)) {
             AntiVanishModule.KnownPlayer known = this.knownPlayers.get(uuid);
             String name = known != null && known.name != null ? known.name : this.knownName(uuid);
             if (this.credibleSubject(uuid, name) && AntiVanishText.isPlausiblePlayerName(name)) {
@@ -520,10 +520,10 @@ public final class AntiVanishModule extends ClientModule {
         if (known != null && known.name != null && !known.name.isBlank()) {
             return known.name;
         } else {
-            if (MC.method_1562() != null) {
-                class_640 info = MC.method_1562().method_2871(uuid);
-                if (info != null && info.method_2966() != null) {
-                    return info.method_2966().name();
+            if (MC.getNetworkHandler() != null) {
+                PlayerListEntry info = MC.getNetworkHandler().getPlayerListEntry(uuid);
+                if (info != null && info.getProfile() != null) {
+                    return info.getProfile().name();
                 }
             }
 
@@ -567,14 +567,14 @@ public final class AntiVanishModule extends ClientModule {
     private void processPendingVanishes() {
         while (!this.pendingVanishes.isEmpty() && this.pendingVanishes.peekFirst().dueTick <= this.tickCounter) {
             AntiVanishModule.PendingVanish pending = this.pendingVanishes.removeFirst();
-            if (MC.method_1562().method_2871(pending.uuid) == null) {
+            if (MC.getNetworkHandler().getPlayerListEntry(pending.uuid) == null) {
                 long now = System.currentTimeMillis();
                 if (this.confirmedDepartures.getOrDefault(pending.uuid, 0L) <= now) {
                     if (this.recentMessageNames(pending.name)) {
                         this.serverSendsLeaveMessages = true;
                     } else {
-                        class_1657 remaining = MC.field_1687.method_18470(pending.uuid);
-                        if (remaining != null && !remaining.method_31481()) {
+                        PlayerEntity remaining = MC.world.getPlayerByUuid(pending.uuid);
+                        if (remaining != null && !remaining.isRemoved()) {
                             this.reportHidden(pending.uuid, pending.name, false, "Vanish Event: entity remained", "off TAB, still nearby", 100);
                         } else {
                             String reason = "Vanish Event: silent TAB disappearance";
@@ -637,7 +637,7 @@ public final class AntiVanishModule extends ClientModule {
     }
 
     private void sendCompletionProbe() {
-        if (MC.method_1562() != null) {
+        if (MC.getNetworkHandler() != null) {
             String command = "minecraft:msg";
             int id = this.nextCompletionId++;
             if (this.nextCompletionId > 40000) {
@@ -651,8 +651,8 @@ public final class AntiVanishModule extends ClientModule {
             }
 
             try {
-                MC.method_1562().method_52787(new class_2805(id, command.trim() + " "));
-            } catch (Throwable var4) {
+                MC.getNetworkHandler().sendPacket(new RequestCommandCompletionsC2SPacket(id, command.trim() + " "));
+            } catch (Throwable ignored2) {
             }
         }
     }
@@ -661,16 +661,16 @@ public final class AntiVanishModule extends ClientModule {
         List<String> current = this.pendingCompletionNames;
         if (current != null) {
             this.pendingCompletionNames = null;
-            if (MC.method_1562() != null && MC.field_1724 != null) {
+            if (MC.getNetworkHandler() != null && MC.player != null) {
                 Set<String> tabNames = new HashSet<>();
 
-                for (class_640 info : MC.method_1562().method_2880()) {
-                    if (info != null && info.method_2966() != null && info.method_2966().name() != null) {
-                        tabNames.add(info.method_2966().name().toLowerCase(Locale.ROOT));
+                for (PlayerListEntry info : MC.getNetworkHandler().getPlayerList()) {
+                    if (info != null && info.getProfile() != null && info.getProfile().name() != null) {
+                        tabNames.add(info.getProfile().name().toLowerCase(Locale.ROOT));
                     }
                 }
 
-                String self = MC.field_1724.method_5477().getString();
+                String self = MC.player.getName().getString();
                 List<String> hidden = new ArrayList<>();
 
                 for (String name : current) {
@@ -692,11 +692,11 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private static String departedPlayerName(class_2561 component) {
-        if (component != null && component.method_10851() instanceof class_2588 translated && "multiplayer.player.left".equals(translated.method_11022())) {
-            Object[] args = translated.method_11023();
+    private static String departedPlayerName(Text component) {
+        if (component != null && component.getContent() instanceof TranslatableTextContent translated && "multiplayer.player.left".equals(translated.getKey())) {
+            Object[] args = translated.getArgs();
             if (args.length != 0 && args[0] != null) {
-                return args[0] instanceof class_2561 name ? name.getString() : String.valueOf(args[0]);
+                return args[0] instanceof Text name ? name.getString() : String.valueOf(args[0]);
             } else {
                 return "";
             }
@@ -718,7 +718,7 @@ public final class AntiVanishModule extends ClientModule {
 
         while (it.hasNext()) {
             AntiVanishModule.HiddenSpell spell = it.next();
-            if (spell.spectator && MC.method_1562().method_2871(spell.uuid) == null) {
+            if (spell.spectator && MC.getNetworkHandler().getPlayerListEntry(spell.uuid) == null) {
                 it.remove();
             } else if (!spell.watched && spell.sinceTick < this.tickCounter) {
                 AntiVanishModule.RegionProof proof = this.regionProof(spell.uuid);
@@ -757,9 +757,9 @@ public final class AntiVanishModule extends ClientModule {
         if (uuid == null) {
             return null;
         } else {
-            class_1657 body = MC.field_1687.method_18470(uuid);
-            if (body != null && body != MC.field_1724) {
-                return new AntiVanishModule.RegionProof(uuid, Math.round(body.method_5739(MC.field_1724)));
+            PlayerEntity body = MC.world.getPlayerByUuid(uuid);
+            if (body != null && body != MC.player) {
+                return new AntiVanishModule.RegionProof(uuid, Math.round(body.distanceTo(MC.player)));
             } else {
                 return StaffListModule.isInYourRegion(uuid) ? new AntiVanishModule.RegionProof(uuid, -1) : null;
             }
@@ -777,16 +777,16 @@ public final class AntiVanishModule extends ClientModule {
     private void scanInvisiblePlayers() {
         double rangeSq = this.sensorRangeSq();
 
-        for (class_1657 player : MC.field_1687.method_18456()) {
-            if (player != null && player != MC.field_1724 && player.method_5767() && !(player.method_5858(MC.field_1724) > rangeSq) && this.realPlayer(player)) {
+        for (PlayerEntity player : MC.world.getPlayers()) {
+            if (player != null && player != MC.player && player.isInvisible() && !(player.squaredDistanceTo(MC.player) > rangeSq) && this.realPlayer(player)) {
                 this.triggerSensor(AntiVanishModule.SignalType.INVISIBLE, player, "Invisible Entity: metadata flag", 35, 5000L);
             }
         }
     }
 
     private void inspectInvisibleEntity(int entityId) {
-        if (MC.field_1687.method_8469(entityId) instanceof class_1657 player && player != MC.field_1724 && player.method_5767()) {
-            if (!(player.method_5858(MC.field_1724) > this.sensorRangeSq())) {
+        if (MC.world.getEntityById(entityId) instanceof PlayerEntity player && player != MC.player && player.isInvisible()) {
+            if (!(player.squaredDistanceTo(MC.player) > this.sensorRangeSq())) {
                 if (this.realPlayer(player)) {
                     this.triggerSensor(AntiVanishModule.SignalType.INVISIBLE, player, "Invisible Entity: metadata flag", 35, 5000L);
                 }
@@ -794,17 +794,17 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean realPlayer(class_1657 player) {
-        return this.credibleSubject(player.method_5667(), profileName(player));
+    private boolean realPlayer(PlayerEntity player) {
+        return this.credibleSubject(player.getUuid(), profileName(player));
     }
 
-    private static String profileName(class_1657 player) {
-        return player.method_7334() == null ? player.method_5477().getString() : player.method_7334().name();
+    private static String profileName(PlayerEntity player) {
+        return player.getGameProfile() == null ? player.getName().getString() : player.getGameProfile().name();
     }
 
     private void inspectPositionalSound(AntiVanishModule.Observation observation) {
         if (AntiVanishHeuristics.suspiciousSound(observation.detail)) {
-            class_243 source = observation.position();
+            Vec3d source = observation.position();
             long now = System.currentTimeMillis();
             if (this.nearPlayer(source)
                 && !this.hasVisibleCause(source)
@@ -823,10 +823,10 @@ public final class AntiVanishModule extends ClientModule {
 
     private void inspectEntitySound(AntiVanishModule.Observation observation) {
         if (AntiVanishHeuristics.suspiciousSound(observation.detail)) {
-            if (MC.field_1687.method_8469(observation.entityId) instanceof class_1657 player
-                && player != MC.field_1724
-                && player.method_5767()
-                && player.method_5858(MC.field_1724) <= this.sensorRangeSq()
+            if (MC.world.getEntityById(observation.entityId) instanceof PlayerEntity player
+                && player != MC.player
+                && player.isInvisible()
+                && player.squaredDistanceTo(MC.player) <= this.sensorRangeSq()
                 && this.realPlayer(player)) {
                 this.triggerSensor(AntiVanishModule.SignalType.SOUND, player, "Suspicious Sound: invisible source", 16, 3000L);
             }
@@ -835,7 +835,7 @@ public final class AntiVanishModule extends ClientModule {
 
     private void inspectParticle(AntiVanishModule.Observation observation) {
         if (AntiVanishHeuristics.suspiciousParticle(observation.detail)) {
-            class_243 source = observation.position();
+            Vec3d source = observation.position();
             long now = System.currentTimeMillis();
             if (this.nearPlayer(source)
                 && !this.hasVisibleCause(source)
@@ -854,12 +854,12 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean villagerToggledDoor(String blockId, class_243 source) {
+    private boolean villagerToggledDoor(String blockId, Vec3d source) {
         String path = AntiVanishHeuristics.path(blockId);
         boolean doorLike = path.contains("door") && !path.contains("trapdoor") || path.contains("fence_gate");
-        if (doorLike && source != null && MC.field_1687 != null) {
-            for (class_1297 entity : MC.field_1687.method_18112()) {
-                if (entity.method_5864() == class_1299.field_6077 && entity.method_73189().method_1025(source) <= 9.0) {
+        if (doorLike && source != null && MC.world != null) {
+            for (Entity entity : MC.world.getEntities()) {
+                if (entity.getType() == EntityType.VILLAGER && entity.getEntityPos().squaredDistanceTo(source) <= 9.0) {
                     return true;
                 }
             }
@@ -870,11 +870,11 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean recentlySelfPlaced(class_243 source) {
+    private boolean recentlySelfPlaced(Vec3d source) {
         if (source == null) {
             return false;
         } else {
-            Long until = this.selfPlacedBlocks.get(class_2338.method_49638(source).method_10063());
+            Long until = this.selfPlacedBlocks.get(BlockPos.ofFloored(source).asLong());
             return until != null && until > System.currentTimeMillis();
         }
     }
@@ -909,8 +909,8 @@ public final class AntiVanishModule extends ClientModule {
         this.addSignal(type, where, null, reason, weight, cooldownMs);
     }
 
-    private void triggerSensor(AntiVanishModule.SignalType type, class_1657 player, String reason, int weight, long cooldownMs) {
-        this.addSignal(type, profileName(player), this.regionProof(player.method_5667()), reason, weight, cooldownMs);
+    private void triggerSensor(AntiVanishModule.SignalType type, PlayerEntity player, String reason, int weight, long cooldownMs) {
+        this.addSignal(type, profileName(player), this.regionProof(player.getUuid()), reason, weight, cooldownMs);
     }
 
     private void addSignal(AntiVanishModule.SignalType type, String subject, AntiVanishModule.RegionProof proof, String reason, int weight, long cooldownMs) {
@@ -962,8 +962,8 @@ public final class AntiVanishModule extends ClientModule {
             boolean sirenCovers = this.pendingChimes.stream().allMatch(StaffListModule::alarmedRecently);
             this.pendingChimes.clear();
             if (!sirenCovers) {
-                if (MC.method_1483() != null) {
-                    MC.method_1483().method_4873(class_1109.method_4757(class_3417.field_15203, 1.0F, 1.0F));
+                if (MC.getSoundManager() != null) {
+                    MC.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE, 1.0F, 1.0F));
                 }
 
                 StaffGhost.watching(this.ghostId, this.ghostName, 0);
@@ -971,7 +971,7 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private void news(String name, class_2561 what, String detail) {
+    private void news(String name, Text what, String detail) {
         ModuleChat.Body line = ModuleChat.body().name(NameFilter.apply(name)).text(" ").append(what);
         if (!detail.isEmpty()) {
             line.text(" (" + detail + ")");
@@ -980,21 +980,21 @@ public final class AntiVanishModule extends ClientModule {
         ModuleChat.send(this, line);
     }
 
-    private void queueGamemodeUpdates(class_2703 info) {
-        if (!info.method_46327().contains(class_5893.field_29136)) {
-            for (class_2705 entry : info.method_46329()) {
-                if (entry != null && entry.comp_1110() != null && entry.comp_1106() != null) {
-                    this.observations.offer(AntiVanishModule.Observation.gamemode(entry.comp_1106(), entry.comp_1110().method_8381()));
+    private void queueGamemodeUpdates(PlayerListS2CPacket info) {
+        if (!info.getActions().contains(Action.ADD_PLAYER)) {
+            for (Entry entry : info.getEntries()) {
+                if (entry != null && entry.gameMode() != null && entry.profileId() != null) {
+                    this.observations.offer(AntiVanishModule.Observation.gamemode(entry.profileId(), entry.gameMode().getId()));
                 }
             }
         }
     }
 
     private void announceGamemode(UUID uuid, String gameMode) {
-        if (uuid != null && (MC.field_1724 == null || !MC.field_1724.method_5667().equals(uuid))) {
+        if (uuid != null && (MC.player == null || !MC.player.getUuid().equals(uuid))) {
             AntiVanishModule.KnownPlayer known = this.knownPlayers.get(uuid);
             if (known != null && StaffListModule.isStaffName(known.name)) {
-                if (class_1934.field_9219.method_8381().equals(gameMode)) {
+                if (GameMode.SPECTATOR.getId().equals(gameMode)) {
                     if (this.credibleSubject(uuid, known.name)) {
                         this.reportHidden(uuid, known.name, true, "Vanish Event: switched to spectator", "", 100);
                         return;
@@ -1108,12 +1108,12 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean nearPlayer(class_243 source) {
-        return source != null && source.method_1025(MC.field_1724.method_73189()) <= this.sensorRangeSq();
+    private boolean nearPlayer(Vec3d source) {
+        return source != null && source.squaredDistanceTo(MC.player.getEntityPos()) <= this.sensorRangeSq();
     }
 
-    private boolean nearSelf(class_243 source, double maxDistSq) {
-        return source != null && MC.field_1724 != null && source.method_1025(MC.field_1724.method_73189()) < maxDistSq;
+    private boolean nearSelf(Vec3d source, double maxDistSq) {
+        return source != null && MC.player != null && source.squaredDistanceTo(MC.player.getEntityPos()) < maxDistSq;
     }
 
     private boolean selfContainerActive() {
@@ -1125,12 +1125,12 @@ public final class AntiVanishModule extends ClientModule {
         return path.contains("chest") || path.contains("barrel") || path.contains("shulker");
     }
 
-    private String locatedSubject(class_243 source) {
-        if (source != null && MC.field_1724 != null) {
-            class_243 me = MC.field_1724.method_73189();
-            double dx = source.field_1352 - me.field_1352;
-            double dy = source.field_1351 - me.field_1351;
-            double dz = source.field_1350 - me.field_1350;
+    private String locatedSubject(Vec3d source) {
+        if (source != null && MC.player != null) {
+            Vec3d me = MC.player.getEntityPos();
+            double dx = source.x - me.x;
+            double dy = source.y - me.y;
+            double dz = source.z - me.z;
             long dist = Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
             String dir = compass(dx, dz);
             return dir.isEmpty() ? dist + "m" : dist + "m " + dir;
@@ -1145,17 +1145,17 @@ public final class AntiVanishModule extends ClientModule {
         return ns + ew;
     }
 
-    private boolean hasVisibleCause(class_243 source) {
+    private boolean hasVisibleCause(Vec3d source) {
         if (source == null) {
             return true;
         } else {
-            for (class_1297 entity : MC.field_1687.method_18112()) {
-                if (entity != MC.field_1724) {
-                    if (entity instanceof class_1657 player) {
-                        if (!player.method_5767() && entity.method_73189().method_1025(source) <= 16.0) {
+            for (Entity entity : MC.world.getEntities()) {
+                if (entity != MC.player) {
+                    if (entity instanceof PlayerEntity player) {
+                        if (!player.isInvisible() && entity.getEntityPos().squaredDistanceTo(source) <= 16.0) {
                             return true;
                         }
-                    } else if (entity instanceof class_1676 && entity.method_73189().method_1025(source) <= 16.0) {
+                    } else if (entity instanceof ProjectileEntity && entity.getEntityPos().squaredDistanceTo(source) <= 16.0) {
                         return true;
                     }
                 }
@@ -1165,7 +1165,7 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean isExplosionRelated(class_243 source) {
+    private boolean isExplosionRelated(Vec3d source) {
         if (source == null) {
             return false;
         } else {
@@ -1176,7 +1176,7 @@ public final class AntiVanishModule extends ClientModule {
             }
 
             for (AntiVanishModule.ExplosionEvent explosion : this.recentExplosions) {
-                if (explosion.center.method_1025(source) <= explosion.radius * explosion.radius) {
+                if (explosion.center.squaredDistanceTo(source) <= explosion.radius * explosion.radius) {
                     return true;
                 }
             }
@@ -1185,15 +1185,15 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean hasAmbientParticleSource(class_243 source, String particleId) {
+    private boolean hasAmbientParticleSource(Vec3d source, String particleId) {
         if (source != null && shortId(particleId).contains("smoke")) {
-            class_2338 center = class_2338.method_49638(source);
+            BlockPos center = BlockPos.ofFloored(source);
 
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dy = -2; dy <= 2; dy++) {
                     for (int dz = -2; dz <= 2; dz++) {
-                        class_2338 pos = center.method_10069(dx, dy, dz);
-                        class_2960 id = class_7923.field_41175.method_10221(MC.field_1687.method_8320(pos).method_26204());
+                        BlockPos pos = center.add(dx, dy, dz);
+                        Identifier id = Registries.BLOCK.getId(MC.world.getBlockState(pos).getBlock());
                         String path = shortId(id == null ? "" : id.toString());
                         if (path.contains("campfire")
                             || path.contains("furnace")
@@ -1214,20 +1214,20 @@ public final class AntiVanishModule extends ClientModule {
         }
     }
 
-    private boolean isPoweredMechanism(class_243 source, String soundId) {
+    private boolean isPoweredMechanism(Vec3d source, String soundId) {
         String path = shortId(soundId);
         if (!path.contains("door") && !path.contains("trapdoor")) {
             return false;
         } else {
-            class_2338 center = class_2338.method_49638(source);
+            BlockPos center = BlockPos.ofFloored(source);
             long now = System.currentTimeMillis();
 
             for (int dy = -1; dy <= 1; dy++) {
-                class_2338 pos = center.method_10069(0, dy, 0);
-                class_2680 state = MC.field_1687.method_8320(pos);
-                long key = pos.method_10063();
-                boolean powered = state.method_28498(class_2741.field_12484) && (Boolean)state.method_11654(class_2741.field_12484);
-                if (powered || MC.field_1687.method_49803(pos)) {
+                BlockPos pos = center.add(0, dy, 0);
+                BlockState state = MC.world.getBlockState(pos);
+                long key = pos.asLong();
+                boolean powered = state.contains(Properties.POWERED) && (Boolean)state.get(Properties.POWERED);
+                if (powered || MC.world.isReceivingRedstonePower(pos)) {
                     this.automatedMechanisms.put(key, now + 5000L);
                     return true;
                 }
@@ -1249,12 +1249,12 @@ public final class AntiVanishModule extends ClientModule {
     private static double parseDouble(String value, double fallback) {
         try {
             return Double.parseDouble(value);
-        } catch (Exception var4) {
+        } catch (Exception ignored2) {
             return fallback;
         }
     }
 
-    private static String soundId(class_2960 id) {
+    private static String soundId(Identifier id) {
         return id == null ? "" : id.toString();
     }
 
@@ -1311,7 +1311,7 @@ public final class AntiVanishModule extends ClientModule {
     }
 
     @Environment(EnvType.CLIENT)
-    private record ExplosionEvent(class_243 center, double radius, long timeMs) {
+    private record ExplosionEvent(Vec3d center, double radius, long timeMs) {
     }
 
     @Environment(EnvType.CLIENT)
@@ -1335,9 +1335,9 @@ public final class AntiVanishModule extends ClientModule {
             this.sinceTick = sinceTick;
         }
 
-        class_2561 how() {
+        Text how() {
             return this.spectator
-                ? StaffListModule.switchedTo(ModuleChat.body(), class_1934.field_9219.method_8381()).build()
+                ? StaffListModule.switchedTo(ModuleChat.body(), GameMode.SPECTATOR.getId()).build()
                 : ModuleChat.body().danger("vanished").build();
         }
     }
@@ -1376,9 +1376,9 @@ public final class AntiVanishModule extends ClientModule {
             return new AntiVanishModule.Observation(AntiVanishModule.ObservationType.ENTITY_METADATA, null, id, 0.0, 0.0, 0.0, "");
         }
 
-        static AntiVanishModule.Observation explosion(class_243 center, float radius) {
+        static AntiVanishModule.Observation explosion(Vec3d center, float radius) {
             return new AntiVanishModule.Observation(
-                AntiVanishModule.ObservationType.EXPLOSION, null, -1, center.field_1352, center.field_1351, center.field_1350, Float.toString(radius)
+                AntiVanishModule.ObservationType.EXPLOSION, null, -1, center.x, center.y, center.z, Float.toString(radius)
             );
         }
 
@@ -1390,8 +1390,8 @@ public final class AntiVanishModule extends ClientModule {
             return new AntiVanishModule.Observation(type, null, -1, x, y, z, detail);
         }
 
-        class_243 position() {
-            return new class_243(this.x, this.y, this.z);
+        Vec3d position() {
+            return new Vec3d(this.x, this.y, this.z);
         }
     }
 

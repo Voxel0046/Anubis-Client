@@ -1,6 +1,6 @@
 package net.anubis.client.module.impl.combat.crystal;
 
-import com.example.client.mixin.AccessorLocalPlayer;
+import net.anubis.client.mixin.AccessorLocalPlayer;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -13,54 +13,54 @@ import net.anubis.client.input.ModuleKeybinds;
 import net.anubis.client.module.impl.combat.melee.MeleeAttacks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10192;
-import net.minecraft.class_1268;
-import net.minecraft.class_1291;
-import net.minecraft.class_1293;
-import net.minecraft.class_1297;
-import net.minecraft.class_1299;
-import net.minecraft.class_1304;
-import net.minecraft.class_1309;
-import net.minecraft.class_1320;
-import net.minecraft.class_1322;
-import net.minecraft.class_1324;
-import net.minecraft.class_1511;
-import net.minecraft.class_1661;
-import net.minecraft.class_1750;
-import net.minecraft.class_1792;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_1887;
-import net.minecraft.class_1937;
-import net.minecraft.class_2246;
-import net.minecraft.class_2248;
-import net.minecraft.class_2338;
-import net.minecraft.class_2343;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_2680;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_3481;
-import net.minecraft.class_3489;
-import net.minecraft.class_3532;
-import net.minecraft.class_3675;
-import net.minecraft.class_3726;
-import net.minecraft.class_3965;
-import net.minecraft.class_5134;
-import net.minecraft.class_634;
-import net.minecraft.class_638;
-import net.minecraft.class_640;
-import net.minecraft.class_6880;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
-import net.minecraft.class_9698;
-import net.minecraft.class_9701;
-import net.minecraft.class_9711;
-import net.minecraft.class_9723;
-import net.minecraft.class_1269.class_9860;
-import net.minecraft.class_1269.class_9861;
-import net.minecraft.class_3675.class_306;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.InputUtil.Key;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.effect.EnchantmentEffectEntry;
+import net.minecraft.enchantment.effect.EnchantmentValueEffect;
+import net.minecraft.enchantment.effect.value.AddEnchantmentEffect;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttribute;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.ActionResult.Success;
+import net.minecraft.util.ActionResult.SwingSource;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(EnvType.CLIENT)
@@ -71,15 +71,15 @@ public final class Crystals {
     private static final int MAX_CONFIRM_TICKS = 20;
     private static final float RTT_SMOOTHING = 0.25F;
     private static final double RESERVE_RANGE = 12.0;
-    private static final Set<class_2248> USABLE_BLOCKS = Set.of(
-        class_2246.field_23152,
-        class_2246.field_10179,
-        class_2246.field_10363,
-        class_2246.field_10450,
-        class_2246.field_10091,
-        class_2246.field_10183,
-        class_2246.field_17563,
-        class_2246.field_10081
+    private static final Set<Block> USABLE_BLOCKS = Set.of(
+        Blocks.RESPAWN_ANCHOR,
+        Blocks.NOTE_BLOCK,
+        Blocks.LEVER,
+        Blocks.REPEATER,
+        Blocks.REDSTONE_WIRE,
+        Blocks.CAKE,
+        Blocks.COMPOSTER,
+        Blocks.DRAGON_EGG
     );
     private static final Long2IntOpenHashMap PLACED_AT = new Long2IntOpenHashMap();
     private static float measuredRtt;
@@ -87,23 +87,23 @@ public final class Crystals {
     private Crystals() {
     }
 
-    public static boolean isBase(class_2680 state) {
-        return state.method_27852(class_2246.field_10540) || state.method_27852(class_2246.field_9987);
+    public static boolean isBase(BlockState state) {
+        return state.isOf(Blocks.OBSIDIAN) || state.isOf(Blocks.BEDROCK);
     }
 
-    public static class_243 explosionAt(class_2338 base) {
-        return class_243.method_24955(base.method_10084());
+    public static Vec3d explosionAt(BlockPos base) {
+        return Vec3d.ofBottomCenter(base.up());
     }
 
-    public static class_238 boxOn(class_2338 base) {
-        return class_1299.field_6110.method_18386().method_30757(explosionAt(base));
+    public static Box boxOn(BlockPos base) {
+        return EntityType.END_CRYSTAL.getDimensions().getBoxAt(explosionAt(base));
     }
 
-    public static boolean hasCrystal(class_1937 level, class_2338 base, class_1297 ignore) {
-        class_2338 above = base.method_10084();
+    public static boolean hasCrystal(World level, BlockPos base, Entity ignore) {
+        BlockPos above = base.up();
 
-        for (class_1511 crystal : level.method_18467(class_1511.class, new class_238(above))) {
-            if (crystal != ignore && crystal.method_24515().equals(above)) {
+        for (EndCrystalEntity crystal : level.getNonSpectatingEntities(EndCrystalEntity.class, new Box(above))) {
+            if (crystal != ignore && crystal.getBlockPos().equals(above)) {
                 return true;
             }
         }
@@ -111,22 +111,22 @@ public final class Crystals {
         return false;
     }
 
-    public static boolean canHost(class_1937 level, class_2338 base, class_1297 ignore) {
-        class_2338 above = base.method_10084();
-        if (!level.method_22347(above)) {
+    public static boolean canHost(World level, BlockPos base, Entity ignore) {
+        BlockPos above = base.up();
+        if (!level.isAir(above)) {
             return false;
         } else {
-            class_238 space = new class_238(
-                above.method_10263(),
-                above.method_10264(),
-                above.method_10260(),
-                above.method_10263() + 1.0,
-                above.method_10264() + 2.0,
-                above.method_10260() + 1.0
+            Box space = new Box(
+                above.getX(),
+                above.getY(),
+                above.getZ(),
+                above.getX() + 1.0,
+                above.getY() + 2.0,
+                above.getZ() + 1.0
             );
 
-            for (class_1297 entity : level.method_8335(ignore, space)) {
-                if (entity.method_5805()) {
+            for (Entity entity : level.getOtherEntities(ignore, space)) {
+                if (entity.isAlive()) {
                     return false;
                 }
             }
@@ -135,67 +135,67 @@ public final class Crystals {
         }
     }
 
-    public static class_2338 obsidianTarget(class_638 level, class_746 player, class_3965 hit, class_2680 clicked) {
-        class_2338 target = placedObsidian(level, player, hit, clicked);
+    public static BlockPos obsidianTarget(ClientWorld level, ClientPlayerEntity player, BlockHitResult hit, BlockState clicked) {
+        BlockPos target = placedObsidian(level, player, hit, clicked);
         return target != null && canHost(level, target, null) ? target : null;
     }
 
-    public static class_2338 placedObsidian(class_638 level, class_746 player, class_3965 hit, class_2680 clicked) {
-        if (!player.method_21823() && reactsToUse(level, hit.method_17777(), clicked)) {
+    public static BlockPos placedObsidian(ClientWorld level, ClientPlayerEntity player, BlockHitResult hit, BlockState clicked) {
+        if (!player.shouldCancelInteraction() && reactsToUse(level, hit.getBlockPos(), clicked)) {
             return null;
         } else {
-            class_1750 context = new class_1750(player, class_1268.field_5808, new class_1799(class_1802.field_8281), hit);
-            if (!context.method_7716()) {
+            ItemPlacementContext context = new ItemPlacementContext(player, Hand.MAIN_HAND, new ItemStack(Items.OBSIDIAN), hit);
+            if (!context.canPlace()) {
                 return null;
             } else {
-                class_2338 target = context.method_8037();
-                if (level.method_31606(target) || !level.method_8621().method_11952(target)) {
+                BlockPos target = context.getBlockPos();
+                if (level.isOutOfHeightLimit(target) || !level.getWorldBorder().contains(target)) {
                     return null;
                 } else {
-                    return !level.method_8628(class_2246.field_10540.method_9564(), target, class_3726.method_67715(player)) ? null : target;
+                    return !level.canPlace(Blocks.OBSIDIAN.getDefaultState(), target, ShapeContext.ofPlacement(player)) ? null : target;
                 }
             }
         }
     }
 
-    private static boolean reactsToUse(class_1937 level, class_2338 pos, class_2680 state) {
-        class_2248 block = state.method_26204();
-        if (block instanceof class_2343 || USABLE_BLOCKS.contains(block)) {
+    private static boolean reactsToUse(World level, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof BlockEntityProvider || USABLE_BLOCKS.contains(block)) {
             return true;
         } else {
-            return !state.method_26164(class_3481.field_15495)
-                    && !state.method_26164(class_3481.field_15487)
-                    && !state.method_26164(class_3481.field_25147)
-                    && !state.method_26164(class_3481.field_15493)
-                    && !state.method_26164(class_3481.field_26985)
-                    && !state.method_26164(class_3481.field_26984)
-                    && !state.method_26164(class_3481.field_15470)
-                ? state.method_26196(level, pos) != null
+            return !state.isIn(BlockTags.DOORS)
+                    && !state.isIn(BlockTags.TRAPDOORS)
+                    && !state.isIn(BlockTags.FENCE_GATES)
+                    && !state.isIn(BlockTags.BUTTONS)
+                    && !state.isIn(BlockTags.CAULDRONS)
+                    && !state.isIn(BlockTags.CANDLE_CAKES)
+                    && !state.isIn(BlockTags.FLOWER_POTS)
+                ? state.createScreenHandlerFactory(level, pos) != null
                 : true;
         }
     }
 
-    public static int route(class_746 player, class_1792 item, class_2680 clicked, int preferredSlot) {
-        class_1799 main = player.method_6047();
-        if (main.method_31574(item)) {
+    public static int route(ClientPlayerEntity player, Item item, BlockState clicked, int preferredSlot) {
+        ItemStack main = player.getMainHandStack();
+        if (main.isOf(item)) {
             return -2;
         } else {
-            boolean inOffhand = player.method_6079().method_31574(item);
+            boolean inOffhand = player.getOffHandStack().isOf(item);
             if (inOffhand && letsClickThrough(main, clicked)) {
                 return -2;
             } else {
-                class_1661 inventory = player.method_31548();
+                PlayerInventory inventory = player.getInventory();
                 int slot = hotbarSlotOf(inventory, item);
                 if (slot != -1) {
                     return slot;
                 } else if (!inOffhand) {
                     return -1;
-                } else if (class_1661.method_7380(preferredSlot) && letsClickThrough(inventory.method_5438(preferredSlot), clicked)) {
+                } else if (PlayerInventory.isValidHotbarIndex(preferredSlot) && letsClickThrough(inventory.getStack(preferredSlot), clicked)) {
                     return preferredSlot;
                 } else {
-                    for (int var8 = 0; var8 < class_1661.method_7368(); var8++) {
-                        if (letsClickThrough(inventory.method_5438(var8), clicked)) {
-                            return var8;
+                    for (int val = 0; val < PlayerInventory.getHotbarSize(); val++) {
+                        if (letsClickThrough(inventory.getStack(val), clicked)) {
+                            return val;
                         }
                     }
 
@@ -205,33 +205,33 @@ public final class Crystals {
         }
     }
 
-    public static boolean letsClickThrough(class_1799 stack, class_2680 clicked) {
-        if (stack.method_7960()) {
+    public static boolean letsClickThrough(ItemStack stack, BlockState clicked) {
+        if (stack.isEmpty()) {
             return true;
-        } else if (!stack.method_57826(class_9334.field_53964) && !stack.method_57826(class_9334.field_56396) && !stack.method_57826(class_9334.field_63632)) {
-            class_10192 equippable = (class_10192)stack.method_58694(class_9334.field_54196);
-            return equippable != null && equippable.comp_3213()
+        } else if (!stack.contains(DataComponentTypes.CONSUMABLE) && !stack.contains(DataComponentTypes.BLOCKS_ATTACKS) && !stack.contains(DataComponentTypes.KINETIC_WEAPON)) {
+            EquippableComponent equippable = (EquippableComponent)stack.get(DataComponentTypes.EQUIPPABLE);
+            return equippable != null && equippable.swappable()
                 ? false
-                : stack.method_31573(class_3489.field_42611)
-                    || stack.method_31574(class_1802.field_49814)
-                    || stack.method_31574(class_1802.field_8288)
-                    || stack.method_31573(class_3489.field_42612) && isBase(clicked);
+                : stack.isIn(ItemTags.SWORDS)
+                    || stack.isOf(Items.MACE)
+                    || stack.isOf(Items.TOTEM_OF_UNDYING)
+                    || stack.isIn(ItemTags.AXES) && isBase(clicked);
         } else {
             return false;
         }
     }
 
-    public static boolean isCombatItem(class_1799 stack) {
-        return stack.method_7960()
-            || stack.method_31573(class_3489.field_42611)
-            || stack.method_31573(class_3489.field_42612)
-            || stack.method_31574(class_1802.field_49814)
-            || stack.method_31574(class_1802.field_8288);
+    public static boolean isCombatItem(ItemStack stack) {
+        return stack.isEmpty()
+            || stack.isIn(ItemTags.SWORDS)
+            || stack.isIn(ItemTags.AXES)
+            || stack.isOf(Items.MACE)
+            || stack.isOf(Items.TOTEM_OF_UNDYING);
     }
 
-    public static int hotbarSlotOf(class_1661 inventory, class_1792 item) {
-        for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-            if (inventory.method_5438(slot).method_31574(item)) {
+    public static int hotbarSlotOf(PlayerInventory inventory, Item item) {
+        for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+            if (inventory.getStack(slot).isOf(item)) {
                 return slot;
             }
         }
@@ -239,13 +239,13 @@ public final class Crystals {
         return -1;
     }
 
-    public static boolean strike(class_310 mc, class_746 player, class_1297 target) {
-        if (player != null && mc.field_1761 != null && target != null && !target.method_31481() && !player.method_7325()) {
+    public static boolean strike(MinecraftClient mc, ClientPlayerEntity player, Entity target) {
+        if (player != null && mc.interactionManager != null && target != null && !target.isRemoved() && !player.isSpectator()) {
             if (!MeleeAttacks.actedThisTick(player)
                 && MeleeAttacks.handsFree(mc, player)
-                && player.method_5624() == ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
-                mc.field_1761.method_2918(player, target);
-                player.method_6104(class_1268.field_5808);
+                && player.isSprinting() == ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
+                mc.interactionManager.attackEntity(player, target);
+                player.swingHand(Hand.MAIN_HAND);
                 return true;
             } else {
                 return false;
@@ -255,20 +255,20 @@ public final class Crystals {
         }
     }
 
-    public static boolean rightClick(class_310 mc, class_746 player, class_3965 hit) {
+    public static boolean rightClick(MinecraftClient mc, ClientPlayerEntity player, BlockHitResult hit) {
         if (!MeleeAttacks.actedThisTick(player) && MeleeAttacks.handsFree(mc, player)) {
-            class_1268 hand = letsClickThrough(player.method_6047(), mc.field_1687.method_8320(hit.method_17777()))
-                ? class_1268.field_5810
-                : class_1268.field_5808;
-            class_1799 stack = player.method_5998(hand);
-            if (!stack.method_45435(mc.field_1687.method_45162())) {
+            Hand hand = letsClickThrough(player.getMainHandStack(), mc.world.getBlockState(hit.getBlockPos()))
+                ? Hand.OFF_HAND
+                : Hand.MAIN_HAND;
+            ItemStack stack = player.getStackInHand(hand);
+            if (!stack.isItemEnabled(mc.world.getEnabledFeatures())) {
                 return false;
             } else {
-                int countBefore = stack.method_7947();
-                if (mc.field_1761.method_2896(player, hand, hit) instanceof class_9860 success && success.comp_2909() == class_9861.field_52427) {
-                    player.method_6104(hand);
-                    if (!stack.method_7960() && (stack.method_7947() != countBefore || player.method_56992())) {
-                        mc.field_1773.field_4012.method_3215(hand);
+                int countBefore = stack.getCount();
+                if (mc.interactionManager.interactBlock(player, hand, hit) instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
+                    player.swingHand(hand);
+                    if (!stack.isEmpty() && (stack.getCount() != countBefore || player.isInCreativeMode())) {
+                        mc.gameRenderer.firstPersonRenderer.resetEquipProgress(hand);
                     }
                 }
 
@@ -279,14 +279,14 @@ public final class Crystals {
         }
     }
 
-    public static int weaponRoute(class_746 player) {
-        class_1799 main = player.method_6047();
+    public static int weaponRoute(ClientPlayerEntity player) {
+        ItemStack main = player.getMainHandStack();
         if (!swings(player, main) || !enchantsAddDamage(main) && !dealsDamage(player, main)) {
-            class_1661 inventory = player.method_31548();
+            PlayerInventory inventory = player.getInventory();
             int fallback = -1;
 
-            for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-                class_1799 stack = inventory.method_5438(slot);
+            for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+                ItemStack stack = inventory.getStack(slot);
                 if (swings(player, stack)) {
                     if (enchantsAddDamage(stack)) {
                         return slot;
@@ -304,94 +304,94 @@ public final class Crystals {
         }
     }
 
-    private static boolean swings(class_746 player, class_1799 stack) {
-        return !stack.method_57826(class_9334.field_63631) && !player.method_75202(stack, 0);
+    private static boolean swings(ClientPlayerEntity player, ItemStack stack) {
+        return !stack.contains(DataComponentTypes.PIERCING_WEAPON) && !player.isBelowMinimumAttackCharge(stack, 0);
     }
 
-    public static boolean enchantsAddDamage(class_1799 weapon) {
+    public static boolean enchantsAddDamage(ItemStack weapon) {
         float bonus = 0.0F;
 
-        for (Entry<class_6880<class_1887>> entry : weapon.method_58657().method_57539()) {
-            class_1887 enchantment = (class_1887)((class_6880)entry.getKey()).comp_349();
+        for (Entry<RegistryEntry<Enchantment>> entry : weapon.getEnchantments().getEnchantmentEntries()) {
+            Enchantment enchantment = (Enchantment)((RegistryEntry)entry.getKey()).value();
 
-            for (class_9698<class_9723> effect : enchantment.method_60034(class_9701.field_51661)) {
-                if (effect.comp_2681().isPresent() || !(effect.comp_2680() instanceof class_9711 add)) {
+            for (EnchantmentEffectEntry<EnchantmentValueEffect> effect : enchantment.getEffect(EnchantmentEffectComponentTypes.DAMAGE)) {
+                if (effect.requirements().isPresent() || !(effect.effect() instanceof AddEnchantmentEffect add)) {
                     return false;
                 }
 
-                bonus += add.comp_2704().method_60188(entry.getIntValue());
+                bonus += add.value().getValue(entry.getIntValue());
             }
         }
 
         return bonus > 0.0F;
     }
 
-    public static boolean dealsDamage(class_1309 player, class_1799 mainHand) {
-        class_1324 damage = new class_1324(class_5134.field_23721, changed -> {});
-        damage.method_6192(player.method_45326(class_5134.field_23721));
+    public static boolean dealsDamage(LivingEntity player, ItemStack mainHand) {
+        EntityAttributeInstance damage = new EntityAttributeInstance(EntityAttributes.ATTACK_DAMAGE, changed -> {});
+        damage.setBaseValue(player.getAttributeBaseValue(EntityAttributes.ATTACK_DAMAGE));
 
-        for (class_1293 effect : player.method_6026()) {
-            ((class_1291)effect.method_5579().comp_349()).method_55650(effect.method_5578(), (attribute, modifier) -> include(damage, attribute, modifier));
+        for (StatusEffectInstance effect : player.getStatusEffects()) {
+            ((StatusEffect)effect.getEffectType().value()).forEachAttributeModifier(effect.getAmplifier(), (attribute, modifier) -> include(damage, attribute, modifier));
         }
 
-        for (class_1304 slot : class_1304.field_54086) {
-            class_1799 stack = slot == class_1304.field_6173 ? mainHand : player.method_6118(slot);
-            if (!stack.method_7960() && !stack.method_61657()) {
-                stack.method_57354(slot, (attribute, modifier) -> include(damage, attribute, modifier));
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            ItemStack stack = slot == EquipmentSlot.MAINHAND ? mainHand : player.getEquippedStack(slot);
+            if (!stack.isEmpty() && !stack.shouldBreak()) {
+                stack.applyAttributeModifiers(slot, (attribute, modifier) -> include(damage, attribute, modifier));
             }
         }
 
-        return (float)damage.method_6194() > 0.0F;
+        return (float)damage.getValue() > 0.0F;
     }
 
-    private static void include(class_1324 damage, class_6880<class_1320> attribute, class_1322 modifier) {
-        if (class_5134.field_23721.equals(attribute)) {
-            damage.method_6200(modifier.comp_2447());
-            damage.method_26835(modifier);
+    private static void include(EntityAttributeInstance damage, RegistryEntry<EntityAttribute> attribute, EntityAttributeModifier modifier) {
+        if (EntityAttributes.ATTACK_DAMAGE.equals(attribute)) {
+            damage.removeModifier(modifier.id());
+            damage.addTemporaryModifier(modifier);
         }
     }
 
-    public static int confirmWindow(class_310 mc, class_746 player) {
-        return class_3532.method_15340(rttTicks(mc, player) + 2, 4, 20);
+    public static int confirmWindow(MinecraftClient mc, ClientPlayerEntity player) {
+        return MathHelper.clamp(rttTicks(mc, player) + 2, 4, 20);
     }
 
-    public static int rttTicks(class_310 mc, class_746 player) {
+    public static int rttTicks(MinecraftClient mc, ClientPlayerEntity player) {
         return measuredRtt > 0.0F ? Math.round(measuredRtt) : latencyMs(mc, player) / 50 + 1;
     }
 
-    public static void notePlace(class_746 player, class_2338 base) {
+    public static void notePlace(ClientPlayerEntity player, BlockPos base) {
         ObjectIterator<it.unimi.dsi.fastutil.longs.Long2IntMap.Entry> iterator = PLACED_AT.long2IntEntrySet().iterator();
 
         while (iterator.hasNext()) {
-            int age = player.field_6012 - ((it.unimi.dsi.fastutil.longs.Long2IntMap.Entry)iterator.next()).getIntValue();
+            int age = player.age - ((it.unimi.dsi.fastutil.longs.Long2IntMap.Entry)iterator.next()).getIntValue();
             if (age < 0 || age > 20) {
                 iterator.remove();
             }
         }
 
-        PLACED_AT.put(base.method_10063(), player.field_6012);
+        PLACED_AT.put(base.asLong(), player.age);
     }
 
-    public static void noteSpawn(class_746 player, class_2338 base) {
-        long key = base.method_10063();
+    public static void noteSpawn(ClientPlayerEntity player, BlockPos base) {
+        long key = base.asLong();
         if (PLACED_AT.containsKey(key)) {
-            int ticks = player.field_6012 - PLACED_AT.remove(key);
+            int ticks = player.age - PLACED_AT.remove(key);
             if (ticks > 0 && ticks <= 20) {
                 measuredRtt = measuredRtt > 0.0F ? measuredRtt + (ticks - measuredRtt) * 0.25F : ticks;
             }
         }
     }
 
-    public static boolean placing(class_746 player, class_2338 base, int window) {
-        long key = base.method_10063();
+    public static boolean placing(ClientPlayerEntity player, BlockPos base, int window) {
+        long key = base.asLong();
         return PLACED_AT.containsKey(key) && sent(player, PLACED_AT.get(key), window);
     }
 
-    public static boolean anyPlacing(class_746 player, int window) {
-        IntIterator var2 = PLACED_AT.values().iterator();
+    public static boolean anyPlacing(ClientPlayerEntity player, int window) {
+        IntIterator intIterator = PLACED_AT.values().iterator();
 
-        while (var2.hasNext()) {
-            int tick = (Integer)var2.next();
+        while (intIterator.hasNext()) {
+            int tick = (Integer)intIterator.next();
             if (sent(player, tick, window)) {
                 return true;
             }
@@ -400,29 +400,29 @@ public final class Crystals {
         return false;
     }
 
-    public static List<class_238> reservedBoxes(class_746 player, int window) {
-        List<class_238> boxes = new ArrayList<>();
+    public static List<Box> reservedBoxes(ClientPlayerEntity player, int window) {
+        List<Box> boxes = new ArrayList<>();
 
-        for (class_1511 crystal : player.method_73183().method_18467(class_1511.class, player.method_5829().method_1014(12.0))) {
-            if (crystal.method_5805()) {
-                boxes.add(crystal.method_5829());
+        for (EndCrystalEntity crystal : player.getEntityWorld().getNonSpectatingEntities(EndCrystalEntity.class, player.getBoundingBox().expand(12.0))) {
+            if (crystal.isAlive()) {
+                boxes.add(crystal.getBoundingBox());
             }
         }
 
-        ObjectIterator var5 = PLACED_AT.long2IntEntrySet().iterator();
+        ObjectIterator objectIterator = PLACED_AT.long2IntEntrySet().iterator();
 
-        while (var5.hasNext()) {
-            it.unimi.dsi.fastutil.longs.Long2IntMap.Entry entry = (it.unimi.dsi.fastutil.longs.Long2IntMap.Entry)var5.next();
+        while (objectIterator.hasNext()) {
+            it.unimi.dsi.fastutil.longs.Long2IntMap.Entry entry = (it.unimi.dsi.fastutil.longs.Long2IntMap.Entry)objectIterator.next();
             if (sent(player, entry.getIntValue(), window)) {
-                boxes.add(boxOn(class_2338.method_10092(entry.getLongKey())));
+                boxes.add(boxOn(BlockPos.fromLong(entry.getLongKey())));
             }
         }
 
         return boxes;
     }
 
-    private static boolean sent(class_746 player, int tick, int window) {
-        int age = player.field_6012 - tick;
+    private static boolean sent(ClientPlayerEntity player, int tick, int window) {
+        int age = player.age - tick;
         return age >= 0 && age < window;
     }
 
@@ -431,39 +431,39 @@ public final class Crystals {
         measuredRtt = 0.0F;
     }
 
-    private static int latencyMs(class_310 mc, class_746 player) {
-        class_634 connection = mc.method_1562();
+    private static int latencyMs(MinecraftClient mc, ClientPlayerEntity player) {
+        ClientPlayNetworkHandler connection = mc.getNetworkHandler();
         if (connection == null) {
             return 0;
         } else {
-            class_640 info = connection.method_2871(player.method_5667());
-            return info == null ? 0 : Math.max(info.method_2959(), 0);
+            PlayerListEntry info = connection.getPlayerListEntry(player.getUuid());
+            return info == null ? 0 : Math.max(info.getLatency(), 0);
         }
     }
 
-    public static boolean isKeyDown(class_310 mc, int key) {
+    public static boolean isKeyDown(MinecraftClient mc, int key) {
         if (!ModuleKeybinds.isBindable(key)) {
             return false;
         } else {
-            return key >= 1000 ? GLFW.glfwGetMouseButton(mc.method_22683().method_4490(), key - 1000) == 1 : AnubisKeyPolling.isKeyDown(mc.method_22683(), key);
+            return key >= 1000 ? GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key - 1000) == 1 : AnubisKeyPolling.isKeyDown(mc.getWindow(), key);
         }
     }
 
-    public static boolean isPhysicallyDown(class_310 mc, class_304 mapping) {
-        class_306 key;
+    public static boolean isPhysicallyDown(MinecraftClient mc, KeyBinding mapping) {
+        Key key;
         try {
-            key = class_3675.method_15981(mapping.method_1428());
-        } catch (IllegalArgumentException var4) {
+            key = InputUtil.fromTranslationKey(mapping.getBoundKeyTranslationKey());
+        } catch (IllegalArgumentException ignored) {
             return false;
         }
 
-        int value = key.method_1444();
+        int value = key.getCode();
         if (value < 0) {
             return false;
         } else {
-            return switch (key.method_1442()) {
-                case field_1672 -> GLFW.glfwGetMouseButton(mc.method_22683().method_4490(), value) == 1;
-                case field_1668 -> AnubisKeyPolling.isKeyDown(mc.method_22683(), value);
+            return switch (key.getCategory()) {
+                case MOUSE -> GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), value) == 1;
+                case KEYSYM -> AnubisKeyPolling.isKeyDown(mc.getWindow(), value);
                 default -> false;
             };
         }

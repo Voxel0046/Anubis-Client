@@ -24,73 +24,25 @@ public final class AlbumArt {
             ByteBuffer file = MemoryUtil.memAlloc(encoded.length);
             ByteBuffer pixels = null;
 
-            try {
-                MemoryStack stack = MemoryStack.stackPush();
-
-                AlbumArt var18;
-                label211: {
-                    label212: {
-                        label213: {
-                            try {
-                                file.put(encoded).flip();
-                                IntBuffer w = stack.mallocInt(1);
-                                IntBuffer h = stack.mallocInt(1);
-                                IntBuffer channels = stack.mallocInt(1);
-                                if (!STBImage.stbi_info_from_memory(file, w, h, channels)) {
-                                    var18 = null;
-                                    break label211;
-                                }
-
-                                if (w.get(0) > 0 && h.get(0) > 0 && w.get(0) <= 4096 && h.get(0) <= 4096) {
-                                    pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
-                                    if (pixels == null) {
-                                        var18 = null;
-                                        break label212;
-                                    }
-
-                                    var18 = crop(pixels, w.get(0), h.get(0), maxSide);
-                                    break label213;
-                                }
-
-                                var18 = null;
-                            } catch (Throwable var14) {
-                                if (stack != null) {
-                                    try {
-                                        stack.close();
-                                    } catch (Throwable var13) {
-                                        var14.addSuppressed(var13);
-                                    }
-                                }
-
-                                throw var14;
-                            }
-
-                            if (stack != null) {
-                                stack.close();
-                            }
-
-                            return var18;
-                        }
-
-                        if (stack != null) {
-                            stack.close();
-                        }
-
-                        return var18;
-                    }
-
-                    if (stack != null) {
-                        stack.close();
-                    }
-
-                    return (AlbumArt)var18;
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                file.put(encoded).flip();
+                IntBuffer w = stack.mallocInt(1);
+                IntBuffer h = stack.mallocInt(1);
+                IntBuffer channels = stack.mallocInt(1);
+                if (!STBImage.stbi_info_from_memory(file, w, h, channels)) {
+                    return null;
                 }
 
-                if (stack != null) {
-                    stack.close();
+                if (w.get(0) > 0 && h.get(0) > 0 && w.get(0) <= 4096 && h.get(0) <= 4096) {
+                    pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
+                    if (pixels == null) {
+                        return null;
+                    }
+
+                    return crop(pixels, w.get(0), h.get(0), maxSide);
                 }
 
-                return var18;
+                return null;
             } finally {
                 if (pixels != null) {
                     STBImage.stbi_image_free(pixels);

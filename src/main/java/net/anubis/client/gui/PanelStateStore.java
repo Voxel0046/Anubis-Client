@@ -80,8 +80,8 @@ public final class PanelStateStore {
                             return;
                         }
                     }
-                } catch (RuntimeException | IOException var9) {
-                    LOGGER.warn("[Anubis] Failed to load the ClickGUI state; preserving the file", var9);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load the ClickGUI state; preserving the file", e);
                     this.collapsed.clear();
                     this.readOnly = true;
                 }
@@ -112,11 +112,11 @@ public final class PanelStateStore {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var9) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var11) {
-                LOGGER.warn("[Anubis] Failed to save the ClickGUI state", var11);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save the ClickGUI state", e);
             }
         }
     }

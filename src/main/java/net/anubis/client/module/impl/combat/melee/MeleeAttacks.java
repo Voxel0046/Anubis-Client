@@ -1,8 +1,8 @@
 package net.anubis.client.module.impl.combat.melee;
 
-import com.example.client.mixin.AccessorCombatMinecraft;
-import com.example.client.mixin.AccessorLocalPlayer;
-import com.example.client.mixin.AccessorTriggerbotKeyMapping;
+import net.anubis.client.mixin.AccessorCombatMinecraft;
+import net.anubis.client.mixin.AccessorLocalPlayer;
+import net.anubis.client.mixin.AccessorTriggerbotKeyMapping;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import net.anubis.client.config.FriendStore;
@@ -14,41 +14,41 @@ import net.anubis.client.util.pvp.Rotation;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10185;
-import net.minecraft.class_10255;
-import net.minecraft.class_10590;
-import net.minecraft.class_10707;
-import net.minecraft.class_12125;
-import net.minecraft.class_12392;
-import net.minecraft.class_1268;
-import net.minecraft.class_1282;
-import net.minecraft.class_1297;
-import net.minecraft.class_1304;
-import net.minecraft.class_1308;
-import net.minecraft.class_1309;
-import net.minecraft.class_1531;
-import net.minecraft.class_1569;
-import net.minecraft.class_1657;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_3489;
-import net.minecraft.class_3532;
-import net.minecraft.class_3959;
-import net.minecraft.class_3965;
-import net.minecraft.class_3966;
-import net.minecraft.class_5134;
-import net.minecraft.class_5354;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
-import net.minecraft.class_1322.class_1323;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.AttackRangeComponent;
+import net.minecraft.component.type.BlocksAttacksComponent;
+import net.minecraft.component.type.PiercingWeaponComponent;
+import net.minecraft.component.type.WeaponComponent;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributeModifier.Operation;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.mob.Angerable;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.entity.vehicle.AbstractBoatEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.Hand;
+import net.minecraft.util.PlayerInput;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
 
 @Environment(EnvType.CLIENT)
 public final class MeleeAttacks {
@@ -63,53 +63,53 @@ public final class MeleeAttacks {
     private MeleeAttacks() {
     }
 
-    public static void noteAction(class_1657 player) {
-        actorId = player.method_5628();
-        actionTick = player.field_6012;
+    public static void noteAction(PlayerEntity player) {
+        actorId = player.getId();
+        actionTick = player.age;
     }
 
-    public static boolean actedThisTick(class_1657 player) {
-        return actionTick == player.field_6012 && actorId == player.method_5628();
+    public static boolean actedThisTick(PlayerEntity player) {
+        return actionTick == player.age && actorId == player.getId();
     }
 
-    public static boolean handsFree(class_310 mc, class_746 player) {
-        return !player.method_6115()
-            && !player.method_3144()
-            && !mc.field_1761.method_2923()
+    public static boolean handsFree(MinecraftClient mc, ClientPlayerEntity player) {
+        return !player.isUsingItem()
+            && !player.isRiding()
+            && !mc.interactionManager.isBreakingBlock()
             && !rowing(player)
-            && !clickPending(mc.field_1690.field_1831)
-            && !clickPending(mc.field_1690.field_1869);
+            && !clickPending(mc.options.swapHandsKey)
+            && !clickPending(mc.options.dropKey);
     }
 
-    private static boolean rowing(class_746 player) {
-        class_10185 sent = ((AccessorLocalPlayer)player).anubis$lastSentInput();
-        return player.method_5854() instanceof class_10255 && (sent.comp_3159() != sent.comp_3160() || sent.comp_3161() != sent.comp_3162());
+    private static boolean rowing(ClientPlayerEntity player) {
+        PlayerInput sent = ((AccessorLocalPlayer)player).anubis$lastSentInput();
+        return player.getVehicle() instanceof AbstractBoatEntity && (sent.forward() != sent.backward() || sent.left() != sent.right());
     }
 
-    public static boolean clickPending(class_310 mc) {
-        return clickPending(mc.field_1690.field_1886);
+    public static boolean clickPending(MinecraftClient mc) {
+        return clickPending(mc.options.attackKey);
     }
 
-    public static boolean clickPending(class_304 key) {
+    public static boolean clickPending(KeyBinding key) {
         return ((AccessorTriggerbotKeyMapping)key).anubis$triggerbotClickCount() > 0;
     }
 
-    public static boolean rightClickComing(class_310 mc) {
-        return mc.field_1690.field_1904.method_1434() || clickPending(mc.field_1690.field_1904);
+    public static boolean rightClickComing(MinecraftClient mc) {
+        return mc.options.useKey.isPressed() || clickPending(mc.options.useKey);
     }
 
-    public static void takeAttackClicks(class_310 mc) {
-        class_304 attack = mc.field_1690.field_1886;
+    public static void takeAttackClicks(MinecraftClient mc) {
+        KeyBinding attack = mc.options.attackKey;
 
-        while (attack.method_1436()) {
+        while (attack.wasPressed()) {
         }
     }
 
-    public static void claimTick(class_310 mc) {
+    public static void claimTick(MinecraftClient mc) {
         takeAttackClicks(mc);
-        class_304 use = mc.field_1690.field_1904;
+        KeyBinding use = mc.options.useKey;
 
-        while (use.method_1436()) {
+        while (use.wasPressed()) {
         }
 
         net.anubis.client.util.AccessHelper.setAttackCooldown(mc, Math.max(net.anubis.client.util.AccessHelper.attackCooldown(mc), 1));
@@ -117,8 +117,8 @@ public final class MeleeAttacks {
         access.anubis$setRightClickDelay(Math.max(access.anubis$rightClickDelay(), 2));
     }
 
-    public static boolean canAct(class_310 mc) {
-        if (mc.field_1724 == null || mc.field_1687 == null || mc.field_1761 == null || mc.field_1755 != null) {
+    public static boolean canAct(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null) {
             return false;
         } else if (AutoEatModule.isEating()) {
             return false;
@@ -128,11 +128,11 @@ public final class MeleeAttacks {
         }
     }
 
-    public static class_3966 crosshairHit(class_310 mc) {
-        class_746 player = mc.field_1724;
-        if (player != null && mc.field_1687 != null) {
-            if (player.method_76762(1.0F, player) instanceof class_3966 hit && hit.method_17783() == class_240.field_1331) {
-                return lineIsClear(player, player.method_33571(), hit.method_17784()) ? hit : null;
+    public static EntityHitResult crosshairHit(MinecraftClient mc) {
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.world != null) {
+            if (player.getCrosshairTarget(1.0F, player) instanceof EntityHitResult hit && hit.getType() == Type.ENTITY) {
+                return lineIsClear(player, player.getEyePos(), hit.getPos()) ? hit : null;
             } else {
                 return null;
             }
@@ -141,45 +141,45 @@ public final class MeleeAttacks {
         }
     }
 
-    public static boolean lineIsClear(class_746 player, class_243 from, class_243 to) {
-        class_3965 block = player.method_73183().method_17742(new class_3959(from, to, class_3960.field_17558, class_242.field_1348, player));
-        return block.method_17783() == class_240.field_1333 || block.method_17784().method_1025(from) >= from.method_1025(to) - 0.001;
+    public static boolean lineIsClear(ClientPlayerEntity player, Vec3d from, Vec3d to) {
+        BlockHitResult block = player.getEntityWorld().raycast(new RaycastContext(from, to, ShapeType.COLLIDER, FluidHandling.NONE, player));
+        return block.getType() == Type.MISS || block.getPos().squaredDistanceTo(from) >= from.squaredDistanceTo(to) - 0.001;
     }
 
-    public static boolean attack(class_310 mc, class_3966 hit) {
+    public static boolean attack(MinecraftClient mc, EntityHitResult hit) {
         return attack(mc, hit, 0.0);
     }
 
-    public static boolean attack(class_310 mc, class_3966 hit, double extraRange) {
-        class_746 player = mc.field_1724;
-        if (player == null || mc.field_1687 == null || mc.field_1761 == null) {
+    public static boolean attack(MinecraftClient mc, EntityHitResult hit, double extraRange) {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null || mc.interactionManager == null) {
             return false;
         } else if (net.anubis.client.util.AccessHelper.attackCooldown(mc) > 0 || actedThisTick(player)) {
             return false;
-        } else if (handsFree(mc, player) && !player.method_7325()) {
-            if (player.method_5624() != ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
+        } else if (handsFree(mc, player) && !player.isSpectator()) {
+            if (player.isSprinting() != ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
                 return false;
             } else {
-                class_1799 held = player.method_6047();
-                if (held.method_57826(class_9334.field_63631)) {
+                ItemStack held = player.getMainHandStack();
+                if (held.contains(DataComponentTypes.PIERCING_WEAPON)) {
                     return false;
-                } else if (held.method_45435(mc.field_1687.method_45162()) && !player.method_75202(held, 0)) {
-                    class_1297 target = hit.method_17782();
-                    if (target.method_31481()) {
+                } else if (held.isItemEnabled(mc.world.getEnabledFeatures()) && !player.isBelowMinimumAttackCharge(held, 0)) {
+                    Entity target = hit.getEntity();
+                    if (target.isRemoved()) {
                         return false;
                     } else {
-                        class_12392 range = (class_12392)held.method_58694(class_9334.field_64680);
+                        AttackRangeComponent range = (AttackRangeComponent)held.get(DataComponentTypes.ATTACK_RANGE);
                         boolean inReach = range != null
-                            ? range.method_76736(player, hit.method_17784())
-                            : player.method_56092(target.method_5829(), extraRange);
+                            ? range.isWithinRange(player, hit.getPos())
+                            : player.canInteractWithEntityIn(target.getBoundingBox(), extraRange);
                         if (!inReach) {
                             return false;
                         } else {
-                            mc.field_1761.method_2918(player, target);
+                            mc.interactionManager.attackEntity(player, target);
                             if (!actedThisTick(player)) {
                                 return false;
                             } else {
-                                player.method_6104(class_1268.field_5808);
+                                player.swingHand(Hand.MAIN_HAND);
                                 return true;
                             }
                         }
@@ -193,35 +193,35 @@ public final class MeleeAttacks {
         }
     }
 
-    public static boolean stab(class_310 mc, class_3966 hit) {
-        class_746 player = mc.field_1724;
-        if (player == null || mc.field_1687 == null || mc.field_1761 == null) {
+    public static boolean stab(MinecraftClient mc, EntityHitResult hit) {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null || mc.interactionManager == null) {
             return false;
         } else if (net.anubis.client.util.AccessHelper.attackCooldown(mc) > 0 || actedThisTick(player)) {
             return false;
-        } else if (handsFree(mc, player) && !player.method_7325()) {
-            if (player.method_5624() != ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
+        } else if (handsFree(mc, player) && !player.isSpectator()) {
+            if (player.isSprinting() != ((AccessorLocalPlayer)player).anubis$wasSprinting()) {
                 return false;
             } else {
-                class_1799 held = player.method_6047();
-                class_12125 piercing = (class_12125)held.method_58694(class_9334.field_63631);
+                ItemStack held = player.getMainHandStack();
+                PiercingWeaponComponent piercing = (PiercingWeaponComponent)held.get(DataComponentTypes.PIERCING_WEAPON);
                 if (piercing == null) {
                     return false;
-                } else if (held.method_45435(mc.field_1687.method_45162()) && !player.method_75202(held, 0)) {
-                    class_1297 target = hit.method_17782();
-                    if (target.method_31481()) {
+                } else if (held.isItemEnabled(mc.world.getEnabledFeatures()) && !player.isBelowMinimumAttackCharge(held, 0)) {
+                    Entity target = hit.getEntity();
+                    if (target.isRemoved()) {
                         return false;
                     } else {
-                        class_12392 range = (class_12392)held.method_58694(class_9334.field_64680);
-                        boolean inReach = range != null ? range.method_76736(player, hit.method_17784()) : player.method_56092(target.method_5829(), 0.0);
+                        AttackRangeComponent range = (AttackRangeComponent)held.get(DataComponentTypes.ATTACK_RANGE);
+                        boolean inReach = range != null ? range.isWithinRange(player, hit.getPos()) : player.canInteractWithEntityIn(target.getBoundingBox(), 0.0);
                         if (!inReach) {
                             return false;
                         } else {
-                            mc.field_1761.method_75407(piercing);
+                            mc.interactionManager.attackWithPiercingWeapon(piercing);
                             if (!actedThisTick(player)) {
                                 return false;
                             } else {
-                                player.method_6104(class_1268.field_5808);
+                                player.swingHand(Hand.MAIN_HAND);
                                 return true;
                             }
                         }
@@ -235,23 +235,23 @@ public final class MeleeAttacks {
         }
     }
 
-    public static class_1297 stabTarget(class_746 player, Predicate<class_1297> wanted) {
-        class_12392 range = player.method_76693();
+    public static Entity stabTarget(ClientPlayerEntity player, Predicate<Entity> wanted) {
+        AttackRangeComponent range = player.getAttackRange();
         Rotation sent = ServerRotation.sent();
-        class_243 look = sent != null ? class_243.method_1030(sent.pitch(), sent.yaw()) : player.method_5828(1.0F);
-        class_243 eye = player.method_33571();
-        class_243 start = eye.method_1019(look.method_1021(range.method_76732(player)));
-        class_243 end = eye.method_1019(look.method_1021(range.method_76739(player) + Math.max(0.0, player.method_60478().method_1026(look))));
-        class_3965 wall = player.method_73183().method_17742(new class_3959(eye, end, class_3960.field_17558, class_242.field_1348, player));
-        if (wall.method_17783() != class_240.field_1333) {
-            end = wall.method_17784();
+        Vec3d look = sent != null ? Vec3d.fromPolar(sent.pitch(), sent.yaw()) : player.getRotationVec(1.0F);
+        Vec3d eye = player.getEyePos();
+        Vec3d start = eye.add(look.multiply(range.getEffectiveMinRange(player)));
+        Vec3d end = eye.add(look.multiply(range.getEffectiveMaxRange(player) + Math.max(0.0, player.getMovement().dotProduct(look))));
+        BlockHitResult wall = player.getEntityWorld().raycast(new RaycastContext(eye, end, ShapeType.COLLIDER, FluidHandling.NONE, player));
+        if (wall.getType() != Type.MISS) {
+            end = wall.getPos();
         }
 
-        float margin = range.comp_5262();
+        float margin = range.hitboxMargin();
 
-        for (class_1297 entity : player.method_73183().method_8333(player, new class_238(eye, end).method_1014(margin + 1.0), wanted)) {
-            class_238 box = entity.method_5829().method_1014(margin);
-            if (box.method_1006(start) || box.method_992(start, end).isPresent()) {
+        for (Entity entity : player.getEntityWorld().getOtherEntities(player, new Box(eye, end).expand(margin + 1.0), wanted)) {
+            Box box = entity.getBoundingBox().expand(margin);
+            if (box.contains(start) || box.raycast(start, end).isPresent()) {
                 return entity;
             }
         }
@@ -259,92 +259,92 @@ public final class MeleeAttacks {
         return null;
     }
 
-    private static boolean isHittable(class_746 self, class_1297 entity) {
-        if (!(entity instanceof class_1309 living && entity != self && !(entity instanceof class_1531))) {
+    private static boolean isHittable(ClientPlayerEntity self, Entity entity) {
+        if (!(entity instanceof LivingEntity living && entity != self && !(entity instanceof ArmorStandEntity))) {
             return false;
         } else {
-            return living.method_5805() && entity.method_5732() && self.method_5854() != entity
-                ? !(entity instanceof class_1657 player && (player.method_7325() || player.method_68878()))
+            return living.isAlive() && entity.isAttackable() && self.getVehicle() != entity
+                ? !(entity instanceof PlayerEntity player && (player.isSpectator() || player.isCreative()))
                 : false;
         }
     }
 
-    public static boolean isEnemy(class_746 self, class_1297 entity) {
+    public static boolean isEnemy(ClientPlayerEntity self, Entity entity) {
         return isHittable(self, entity) && !isFriend(entity)
-            ? !(entity instanceof class_1657 player && (!self.method_7256(player) || self.field_3944.method_2871(player.method_5667()) == null))
+            ? !(entity instanceof PlayerEntity player && (!self.shouldDamagePlayer(player) || self.networkHandler.getPlayerListEntry(player.getUuid()) == null))
             : false;
     }
 
-    public static boolean isHostile(class_1309 entity) {
-        return entity instanceof class_1569 && (!(entity instanceof class_5354) || entity instanceof class_1308 mob && mob.method_6510());
+    public static boolean isHostile(LivingEntity entity) {
+        return entity instanceof Monster && (!(entity instanceof Angerable) || entity instanceof MobEntity mob && mob.isAttacking());
     }
 
-    public static float charge(class_1657 player) {
-        return player.method_7261(0.5F);
+    public static float charge(PlayerEntity player) {
+        return player.getAttackCooldownProgress(0.5F);
     }
 
-    public static int ticksToFull(class_1657 player) {
-        return Math.max(0, class_3532.method_15386((1.0F - charge(player)) * player.method_7279()));
+    public static int ticksToFull(PlayerEntity player) {
+        return Math.max(0, MathHelper.ceil((1.0F - charge(player)) * player.getAttackCooldownProgressPerTick()));
     }
 
-    public static boolean airborne(class_1657 player) {
-        return !player.method_24828()
-            && !player.method_6101()
-            && !player.method_5799()
-            && !player.method_74025()
-            && !player.method_5765()
-            && !player.method_31549().field_7479
-            && !player.method_6128();
+    public static boolean airborne(PlayerEntity player) {
+        return !player.isOnGround()
+            && !player.isClimbing()
+            && !player.isTouchingWater()
+            && !player.hasBlindnessEffect()
+            && !player.hasVehicle()
+            && !player.getAbilities().flying
+            && !player.isGliding();
     }
 
-    public static boolean wouldCrit(class_1657 player, class_1297 target) {
-        return charge(player) > 0.9F && player.field_6017 > 0.0 && critStance(player, target);
+    public static boolean wouldCrit(PlayerEntity player, Entity target) {
+        return charge(player) > 0.9F && player.fallDistance > 0.0 && critStance(player, target);
     }
 
-    public static boolean critStance(class_1657 player, class_1297 target) {
-        return !player.method_24828()
-            && !player.method_6101()
-            && !player.method_5799()
-            && !player.method_74025()
-            && !player.method_5765()
-            && !player.method_5624()
-            && target instanceof class_1309;
+    public static boolean critStance(PlayerEntity player, Entity target) {
+        return !player.isOnGround()
+            && !player.isClimbing()
+            && !player.isTouchingWater()
+            && !player.hasBlindnessEffect()
+            && !player.hasVehicle()
+            && !player.isSprinting()
+            && target instanceof LivingEntity;
     }
 
-    public static boolean shieldBlocks(class_1309 target, class_1657 attacker) {
-        return shieldBlocks(target, attacker, target.method_62821());
+    public static boolean shieldBlocks(LivingEntity target, PlayerEntity attacker) {
+        return shieldBlocks(target, attacker, target.getBlockingItem());
     }
 
-    public static boolean shieldBlocks(class_1309 target, class_1657 attacker, class_1799 shield) {
+    public static boolean shieldBlocks(LivingEntity target, PlayerEntity attacker, ItemStack shield) {
         if (shield == null) {
             return false;
         } else {
-            class_10707 blocks = (class_10707)shield.method_58694(class_9334.field_56396);
+            BlocksAttacksComponent blocks = (BlocksAttacksComponent)shield.get(DataComponentTypes.BLOCKS_ATTACKS);
             if (blocks == null) {
                 return false;
             } else {
-                class_1282 source = attacker.method_73183().method_48963().method_48802(attacker);
-                if (blocks.comp_3637().map(tag -> source.method_48789(tag)).orElse(false)) {
+                DamageSource source = attacker.getEntityWorld().getDamageSources().playerAttack(attacker);
+                if (blocks.bypassedBy().map(tag -> source.isIn(tag)).orElse(false)) {
                     return false;
                 } else {
-                    class_243 facing = target.method_5631(0.0F, target.method_5791());
-                    class_243 toAttacker = attacker.method_73189().method_1020(target.method_73189());
-                    class_243 flat = new class_243(toAttacker.field_1352, 0.0, toAttacker.field_1350).method_1029();
-                    double angle = Math.acos(class_3532.method_15350(flat.method_1026(facing), -1.0, 1.0));
-                    return blocks.method_67202(source, 1.0F, angle) > 0.0F;
+                    Vec3d facing = target.getRotationVector(0.0F, target.getHeadYaw());
+                    Vec3d toAttacker = attacker.getEntityPos().subtract(target.getEntityPos());
+                    Vec3d flat = new Vec3d(toAttacker.x, 0.0, toAttacker.z).normalize();
+                    double angle = Math.acos(MathHelper.clamp(flat.dotProduct(facing), -1.0, 1.0));
+                    return blocks.getDamageReductionAmount(source, 1.0F, angle) > 0.0F;
                 }
             }
         }
     }
 
-    public static boolean wastedOnShield(class_746 self, class_1309 target) {
-        if (shieldBlocks(target, self) && !shieldBroken(target) && !disablesShields(self.method_6047())) {
+    public static boolean wastedOnShield(ClientPlayerEntity self, LivingEntity target) {
+        if (shieldBlocks(target, self) && !shieldBroken(target) && !disablesShields(self.getMainHandStack())) {
             ShieldBreakerModule breaker = ModuleRegistry.get(ShieldBreakerModule.class);
             if (breaker != null && breaker.isEnabled()) {
-                class_1661 inventory = self.method_31548();
+                PlayerInventory inventory = self.getInventory();
 
-                for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-                    if (disablesShields(inventory.method_5438(slot))) {
+                for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+                    if (disablesShields(inventory.getStack(slot))) {
                         return false;
                     }
                 }
@@ -358,40 +358,40 @@ public final class MeleeAttacks {
         }
     }
 
-    public static void noteShieldBroken(class_1309 target) {
-        shieldBrokenId = target.method_5628();
-        shieldBrokenUntil = target.field_6012 + 20;
+    public static void noteShieldBroken(LivingEntity target) {
+        shieldBrokenId = target.getId();
+        shieldBrokenUntil = target.age + 20;
     }
 
-    public static boolean shieldBroken(class_1309 target) {
-        return target.method_5628() == shieldBrokenId && target.field_6012 < shieldBrokenUntil;
+    public static boolean shieldBroken(LivingEntity target) {
+        return target.getId() == shieldBrokenId && target.age < shieldBrokenUntil;
     }
 
-    public static boolean disablesShields(class_1799 stack) {
-        class_10590 weapon = (class_10590)stack.method_58694(class_9334.field_55878);
-        return weapon != null && weapon.comp_3602() > 0.0F;
+    public static boolean disablesShields(ItemStack stack) {
+        WeaponComponent weapon = (WeaponComponent)stack.get(DataComponentTypes.WEAPON);
+        return weapon != null && weapon.disableBlockingForSeconds() > 0.0F;
     }
 
-    public static boolean isMeleeWeapon(class_1799 stack) {
-        return stack.method_31573(class_3489.field_42611)
-            || stack.method_31573(class_3489.field_42612)
-            || stack.method_31573(class_3489.field_63257)
-            || stack.method_31574(class_1802.field_49814)
-            || stack.method_31574(class_1802.field_8547);
+    public static boolean isMeleeWeapon(ItemStack stack) {
+        return stack.isIn(ItemTags.SWORDS)
+            || stack.isIn(ItemTags.AXES)
+            || stack.isIn(ItemTags.SPEARS)
+            || stack.isOf(Items.MACE)
+            || stack.isOf(Items.TRIDENT);
     }
 
-    public static double attackDamage(class_1799 stack) {
+    public static double attackDamage(ItemStack stack) {
         double[] total = new double[]{0.0};
-        stack.method_57354(class_1304.field_6173, (attribute, modifier) -> {
-            if (class_5134.field_23721.equals(attribute) && modifier.comp_2450() == class_1323.field_6328) {
-                total[0] += modifier.comp_2449();
+        stack.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (EntityAttributes.ATTACK_DAMAGE.equals(attribute) && modifier.operation() == Operation.ADD_VALUE) {
+                total[0] += modifier.value();
             }
         });
         return total[0];
     }
 
-    public static boolean isFriend(class_1297 entity) {
-        return entity instanceof class_1657 player && FriendStore.getInstance().isFriend(player.method_7334().name());
+    public static boolean isFriend(Entity entity) {
+        return entity instanceof PlayerEntity player && FriendStore.getInstance().isFriend(player.getGameProfile().name());
     }
 
     public static int spread(int maxTicks) {

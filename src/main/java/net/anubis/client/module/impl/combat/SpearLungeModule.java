@@ -20,19 +20,19 @@ import net.anubis.client.util.pvp.Rotation;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12125;
-import net.minecraft.class_1268;
-import net.minecraft.class_1297;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_1887;
-import net.minecraft.class_1893;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_6880;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.PiercingWeaponComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class SpearLungeModule extends ClientModule {
@@ -45,7 +45,7 @@ public final class SpearLungeModule extends ClientModule {
     private final SlotReturn slots = new SlotReturn(this);
     private boolean pending;
     private int pendingTicks;
-    private class_746 owner;
+    private ClientPlayerEntity owner;
 
     public SpearLungeModule() {
         super("spear-swap", "Spear Swap", "Swaps to your Lunge spear and lunges. Reach Poke stabs with a spear past sword reach.", ModuleCategory.COMBAT);
@@ -54,7 +54,7 @@ public final class SpearLungeModule extends ClientModule {
     @Override
     protected void onEnable() {
         this.pending = false;
-        this.owner = class_310.method_1551().field_1724;
+        this.owner = MinecraftClient.getInstance().player;
         this.on(KeyInputEvent.TYPE, Stage.PRE, EventPriority.HIGH, this::onKey);
         this.on(MouseInputEvent.TYPE, Stage.PRE, EventPriority.HIGH, this::onMouse);
         this.on(TickEvent.TYPE, Stage.PRE, EventPriority.HIGH, this::onTick);
@@ -64,7 +64,7 @@ public final class SpearLungeModule extends ClientModule {
     protected void onDisable() {
         this.pending = false;
         this.owner = null;
-        this.slots.drop(class_310.method_1551(), this.switchBack.get());
+        this.slots.drop(MinecraftClient.getInstance(), this.switchBack.get());
     }
 
     private void onKey(KeyInputEvent event) {
@@ -82,9 +82,9 @@ public final class SpearLungeModule extends ClientModule {
     private void onPress(int pressed) {
         int bound = this.key.value();
         if (ModuleKeybinds.isBindable(bound) && pressed == bound) {
-            class_310 mc = class_310.method_1551();
-            if (mc.field_1755 == null && mc.field_1724 != null && mc.field_1687 != null) {
-                if (bestSpear(mc.field_1724.method_31548(), true) < 0) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.currentScreen == null && mc.player != null && mc.world != null) {
+                if (bestSpear(mc.player.getInventory(), true) < 0) {
                     ModuleChat.actionBar(this, ModuleChat.body().warn("No Lunge spear").text(" in your hotbar"));
                 } else {
                     this.pending = true;
@@ -95,15 +95,15 @@ public final class SpearLungeModule extends ClientModule {
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.slots.tick(mc, this.switchBack.get());
-        class_746 player = mc.field_1724;
+        ClientPlayerEntity player = mc.player;
         if (player != this.owner) {
             this.owner = player;
             this.pending = false;
         }
 
-        if (player != null && mc.field_1687 != null && mc.field_1761 != null) {
+        if (player != null && mc.world != null && mc.interactionManager != null) {
             if (this.pending) {
                 this.tryLunge(mc, player);
             }
@@ -114,71 +114,71 @@ public final class SpearLungeModule extends ClientModule {
         }
     }
 
-    private void tryLunge(class_310 mc, class_746 player) {
+    private void tryLunge(MinecraftClient mc, ClientPlayerEntity player) {
         if (++this.pendingTicks > 10) {
             this.pending = false;
-        } else if (this.canStab(mc, player) && !player.method_5799() && !player.method_6128() && !player.method_5765()) {
-            if (player.method_7344().method_75882() || player.method_31549().field_7478) {
-                class_1661 inventory = player.method_31548();
+        } else if (this.canStab(mc, player) && !player.isTouchingWater() && !player.isGliding() && !player.hasVehicle()) {
+            if (player.getHungerManager().canSprint() || player.getAbilities().allowFlying) {
+                PlayerInventory inventory = player.getInventory();
                 int slot = bestSpear(inventory, true);
                 if (slot < 0) {
                     this.pending = false;
                 } else {
-                    class_1799 spear = inventory.method_5438(slot);
+                    ItemStack spear = inventory.getStack(slot);
                     if (canJab(mc, player, spear) && this.slots.take(player, slot)) {
                         this.pending = false;
-                        stab(mc, player, (class_12125)spear.method_58694(class_9334.field_63631));
+                        stab(mc, player, (PiercingWeaponComponent)spear.get(DataComponentTypes.PIERCING_WEAPON));
                     }
                 }
             }
         }
     }
 
-    private void tryPoke(class_310 mc, class_746 player) {
-        if (this.canStab(mc, player) && !player.method_6047().method_57826(class_9334.field_63631)) {
+    private void tryPoke(MinecraftClient mc, ClientPlayerEntity player) {
+        if (this.canStab(mc, player) && !player.getMainHandStack().contains(DataComponentTypes.PIERCING_WEAPON)) {
             if (MeleeAttacks.crosshairHit(mc) == null) {
-                class_1661 inventory = player.method_31548();
+                PlayerInventory inventory = player.getInventory();
                 int slot = bestSpear(inventory, false);
                 if (slot >= 0) {
-                    class_1799 spear = inventory.method_5438(slot);
+                    ItemStack spear = inventory.getStack(slot);
                     if (canJab(mc, player, spear) && enemyPastReach(player) && this.slots.take(player, slot)) {
-                        stab(mc, player, (class_12125)spear.method_58694(class_9334.field_63631));
+                        stab(mc, player, (PiercingWeaponComponent)spear.get(DataComponentTypes.PIERCING_WEAPON));
                     }
                 }
             }
         }
     }
 
-    private static void stab(class_310 mc, class_746 player, class_12125 weapon) {
-        mc.field_1761.method_75407(weapon);
+    private static void stab(MinecraftClient mc, ClientPlayerEntity player, PiercingWeaponComponent weapon) {
+        mc.interactionManager.attackWithPiercingWeapon(weapon);
         if (MeleeAttacks.actedThisTick(player)) {
-            player.method_6104(class_1268.field_5808);
+            player.swingHand(Hand.MAIN_HAND);
             MeleeAttacks.claimTick(mc);
         }
     }
 
-    private boolean canStab(class_310 mc, class_746 player) {
+    private boolean canStab(MinecraftClient mc, ClientPlayerEntity player) {
         return MeleeAttacks.canAct(mc) && MeleeAttacks.handsFree(mc, player) && !MeleeAttacks.actedThisTick(player)
             ? !CombatMacroLock.heldByOther(this) && !AutoInvTotemModule.wantsHotbar()
             : false;
     }
 
-    private static boolean canJab(class_310 mc, class_746 player, class_1799 spear) {
-        return net.anubis.client.util.AccessHelper.attackCooldown(mc) <= 0 && !mc.field_1761.method_2928() ? spear.method_45435(mc.field_1687.method_45162()) && !player.method_75202(spear, 0) : false;
+    private static boolean canJab(MinecraftClient mc, ClientPlayerEntity player, ItemStack spear) {
+        return net.anubis.client.util.AccessHelper.attackCooldown(mc) <= 0 && !mc.interactionManager.isFlyingLocked() ? spear.isItemEnabled(mc.world.getEnabledFeatures()) && !player.isBelowMinimumAttackCharge(spear, 0) : false;
     }
 
-    private static boolean enemyPastReach(class_746 player) {
+    private static boolean enemyPastReach(ClientPlayerEntity player) {
         Rotation sent = ServerRotation.sent();
-        class_243 look = sent != null ? class_243.method_1030(sent.pitch(), sent.yaw()) : player.method_5828(1.0F);
-        class_243 eye = player.method_33571();
-        class_243 end = eye.method_1019(look.method_1021(4.4));
-        double reach = player.method_55755();
-        class_238 area = player.method_5829().method_18804(look.method_1021(4.4)).method_1014(1.0);
+        Vec3d look = sent != null ? Vec3d.fromPolar(sent.pitch(), sent.yaw()) : player.getRotationVec(1.0F);
+        Vec3d eye = player.getEyePos();
+        Vec3d end = eye.add(look.multiply(4.4));
+        double reach = player.getEntityInteractionRange();
+        Box area = player.getBoundingBox().stretch(look.multiply(4.4)).expand(1.0);
 
-        for (class_1297 entity : player.method_73183().method_8335(player, area)) {
+        for (Entity entity : player.getEntityWorld().getOtherEntities(player, area)) {
             if (MeleeAttacks.isEnemy(player, entity)) {
-                Optional<class_243> at = entity.method_5829().method_1014(0.125).method_992(eye, end);
-                if (at.isPresent() && eye.method_1022(at.get()) > reach && MeleeAttacks.lineIsClear(player, eye, at.get())) {
+                Optional<Vec3d> at = entity.getBoundingBox().expand(0.125).raycast(eye, end);
+                if (at.isPresent() && eye.distanceTo(at.get()) > reach && MeleeAttacks.lineIsClear(player, eye, at.get())) {
                     return true;
                 }
             }
@@ -187,14 +187,14 @@ public final class SpearLungeModule extends ClientModule {
         return false;
     }
 
-    private static int bestSpear(class_1661 inventory, boolean lunge) {
-        int selected = inventory.method_67532();
+    private static int bestSpear(PlayerInventory inventory, boolean lunge) {
+        int selected = inventory.getSelectedSlot();
         int best = -1;
         int bestLevel = 0;
 
-        for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-            class_1799 stack = inventory.method_5438(slot);
-            if (stack.method_57826(class_9334.field_63631) && !stack.method_63692()) {
+        for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (stack.contains(DataComponentTypes.PIERCING_WEAPON) && !stack.willBreakNextUse()) {
                 int level = lungeLevel(stack);
                 boolean better = !lunge ? best < 0 || level < bestLevel : level > bestLevel || level > 0 && level == bestLevel && slot == selected;
                 if (better) {
@@ -207,9 +207,9 @@ public final class SpearLungeModule extends ClientModule {
         return best;
     }
 
-    private static int lungeLevel(class_1799 stack) {
-        for (Entry<class_6880<class_1887>> entry : stack.method_58657().method_57539()) {
-            if (((class_6880)entry.getKey()).method_40225(class_1893.field_63420)) {
+    private static int lungeLevel(ItemStack stack) {
+        for (Entry<RegistryEntry<Enchantment>> entry : stack.getEnchantments().getEnchantmentEntries()) {
+            if (((RegistryEntry)entry.getKey()).matchesKey(Enchantments.LUNGE)) {
                 return entry.getIntValue();
             }
         }

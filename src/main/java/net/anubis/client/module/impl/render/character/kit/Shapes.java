@@ -290,7 +290,7 @@ public final class Shapes {
 
     @Environment(EnvType.CLIENT)
     public interface Field {
-        float distance(float var1, float var2, float var3);
+        float distance(float f2, float f3, float f4);
     }
 
     @Environment(EnvType.CLIENT)
@@ -1150,14 +1150,14 @@ public final class Shapes {
                 Shapes.Scratch scratch = Shapes.SCRATCH.get();
                 float[] bound = scratch.take(s.length);
 
-                float var7;
+                float f2;
                 try {
-                    var7 = this.distance(x, y, z, bound);
+                    f2 = this.distance(x, y, z, bound);
                 } finally {
                     scratch.depth--;
                 }
 
-                return var7;
+                return f2;
             }
         }
 
@@ -1170,14 +1170,14 @@ public final class Shapes {
                 Shapes.Scratch scratch = Shapes.SCRATCH.get();
                 float[] bound = scratch.take(s.length);
 
-                float var8;
+                float f2;
                 try {
-                    var8 = this.evaluate(x, y, z, bound, limit);
+                    f2 = this.evaluate(x, y, z, bound, limit);
                 } finally {
                     scratch.depth--;
                 }
 
-                return var8;
+                return f2;
             }
         }
 

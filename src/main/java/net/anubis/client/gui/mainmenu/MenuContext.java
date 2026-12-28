@@ -6,28 +6,28 @@ import net.anubis.client.gui.ImGuiScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_156;
-import net.minecraft.class_310;
-import net.minecraft.class_4189;
-import net.minecraft.class_426;
-import net.minecraft.class_429;
-import net.minecraft.class_4325;
-import net.minecraft.class_437;
-import net.minecraft.class_4749;
-import net.minecraft.class_500;
-import net.minecraft.class_526;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerWarningScreen;
+import net.minecraft.client.gui.screen.option.AccessibilityOptionsScreen;
+import net.minecraft.client.gui.screen.option.LanguageOptionsScreen;
+import net.minecraft.client.gui.screen.option.OptionsScreen;
+import net.minecraft.client.gui.screen.world.SelectWorldScreen;
+import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
+import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
 public final class MenuContext extends MenuFrame {
     private static final float LOOK_EASE = 2.5F;
-    private final class_437 screen;
+    private final Screen screen;
     private final Runnable openAccounts;
     private final Runnable openCredits;
     private final float[] hover = new float[MenuAction.values().length];
     private float lookX;
     private float lookY;
 
-    public MenuContext(class_437 screen, Runnable openAccounts, Runnable openCredits) {
+    public MenuContext(Screen screen, Runnable openAccounts, Runnable openCredits) {
         this.screen = screen;
         this.openAccounts = openAccounts;
         this.openCredits = openCredits;
@@ -53,7 +53,7 @@ public final class MenuContext extends MenuFrame {
     }
 
     public boolean enabled(MenuAction action) {
-        return action != MenuAction.MULTIPLAYER && action != MenuAction.REALMS || class_310.method_1551().method_29043();
+        return action != MenuAction.MULTIPLAYER && action != MenuAction.REALMS || MinecraftClient.getInstance().isMultiplayerEnabled();
     }
 
     public float control(MenuAction action, float x, float y, float w, float h) {
@@ -82,28 +82,28 @@ public final class MenuContext extends MenuFrame {
 
     public void activate(MenuAction action) {
         if (this.enabled(action)) {
-            class_310 mc = class_310.method_1551();
+            MinecraftClient mc = MinecraftClient.getInstance();
 
-            Supplier<class_437> next = switch (action) {
-                case SINGLEPLAYER -> () -> new class_526(this.screen);
-                case MULTIPLAYER -> () -> (class_437)(mc.field_1690.field_21840 ? new class_500(this.screen) : new class_4749(this.screen));
-                case REALMS -> () -> new class_4325(this.screen);
-                case OPTIONS -> () -> new class_429(this.screen, mc.field_1690);
-                case LANGUAGE -> () -> new class_426(this.screen, mc.field_1690, mc.method_1526());
-                case ACCESSIBILITY -> () -> new class_4189(this.screen, mc.field_1690);
+            Supplier<Screen> next = switch (action) {
+                case SINGLEPLAYER -> () -> new SelectWorldScreen(this.screen);
+                case MULTIPLAYER -> () -> (Screen)(mc.options.skipMultiplayerWarning ? new MultiplayerScreen(this.screen) : new MultiplayerWarningScreen(this.screen));
+                case REALMS -> () -> new RealmsMainScreen(this.screen);
+                case OPTIONS -> () -> new OptionsScreen(this.screen, mc.options);
+                case LANGUAGE -> () -> new LanguageOptionsScreen(this.screen, mc.options, mc.getLanguageManager());
+                case ACCESSIBILITY -> () -> new AccessibilityOptionsScreen(this.screen, mc.options);
                 case ANUBIS -> ImGuiScreen::new;
                 case QUIT, MODS, ACCOUNTS, CREDITS -> null;
             };
             if (action == MenuAction.QUIT) {
-                mc.execute(mc::method_1592);
+                mc.execute(mc::scheduleStop);
             } else if (action == MenuAction.ACCOUNTS) {
                 this.openAccounts.run();
             } else if (action == MenuAction.CREDITS) {
                 this.openCredits.run();
             } else if (action == MenuAction.MODS) {
-                mc.execute(() -> class_156.method_668().method_60932(FabricLoader.getInstance().getGameDir().resolve("mods")));
+                mc.execute(() -> Util.getOperatingSystem().open(FabricLoader.getInstance().getGameDir().resolve("mods")));
             } else if (next != null) {
-                mc.method_63588(() -> mc.method_1507(next.get()));
+                mc.send(() -> mc.setScreen(next.get()));
             }
         }
     }

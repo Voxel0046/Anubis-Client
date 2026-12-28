@@ -21,8 +21,8 @@ public final class WebhookService {
         JsonObject payload;
         try {
             payload = payloadBuilder.build(config);
-        } catch (RuntimeException var7) {
-            AnubisClientMod.LOGGER.warn("[Anubis] Failed to build webhook payload", var7);
+        } catch (RuntimeException e) {
+            AnubisClientMod.LOGGER.warn("[Anubis] Failed to build webhook payload", e);
             return false;
         }
 
@@ -40,12 +40,12 @@ public final class WebhookService {
             }
 
             AnubisClientMod.LOGGER.warn("[Anubis] Webhook request failed with status {}", status);
-        } catch (InterruptedException | IOException var8) {
-            if (var8 instanceof InterruptedException) {
+        } catch (InterruptedException | IOException e) {
+            if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
 
-            AnubisClientMod.LOGGER.warn("[Anubis] Webhook request failed", var8);
+            AnubisClientMod.LOGGER.warn("[Anubis] Webhook request failed", e);
         }
 
         return false;

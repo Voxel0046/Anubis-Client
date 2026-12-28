@@ -21,16 +21,16 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.ModMetadata;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.resource.Resource;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.StringVisitable;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Language;
 import net.fabricmc.loader.api.metadata.ModDependency.Kind;
-import net.minecraft.class_2477;
-import net.minecraft.class_2561;
-import net.minecraft.class_2960;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_315;
-import net.minecraft.class_3298;
-import net.minecraft.class_5348;
-import net.minecraft.class_5481;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,9 +44,9 @@ public final class TranslationGuard {
     private static volatile Set<String> hidden;
     private static volatile Set<String> ourMods;
     private static volatile TranslationGuard.Snapshot snapshot;
-    private static class_2477 wrapped;
+    private static Language wrapped;
     private static Set<String> guardedKeys;
-    private static class_2477 guarded;
+    private static Language guarded;
 
     private TranslationGuard() {
     }
@@ -55,17 +55,17 @@ public final class TranslationGuard {
         return activeCount > 0 && DEPTH.get()[0] > 0;
     }
 
-    public static String plain(class_2561 component) {
+    public static String plain(Text component) {
         enter();
 
-        String var1;
+        String str;
         try {
-            var1 = component.getString();
+            str = component.getString();
         } finally {
             exit();
         }
 
-        return var1;
+        return str;
     }
 
     public static void run(Runnable action) {
@@ -78,7 +78,7 @@ public final class TranslationGuard {
         }
     }
 
-    public static synchronized class_2477 language(class_2477 real) {
+    public static synchronized Language language(Language real) {
         if (real == null) {
             return null;
         } else {
@@ -93,16 +93,16 @@ public final class TranslationGuard {
         }
     }
 
-    public static class_2561 keybind(String name) {
-        class_304 mapping = class_304.method_65807(name);
-        return (class_2561)(mapping != null && !hidden().contains(name) ? mapping.method_16007() : class_2561.method_43471(name));
+    public static Text keybind(String name) {
+        KeyBinding mapping = KeyBinding.byId(name);
+        return (Text)(mapping != null && !hidden().contains(name) ? mapping.getBoundKeyLocalizedText() : Text.translatable(name));
     }
 
     public static void beginLoad() {
         LOAD.set(new TranslationGuard.Load());
     }
 
-    public static BiConsumer<String, String> tap(class_3298 resource, BiConsumer<String, String> output) {
+    public static BiConsumer<String, String> tap(Resource resource, BiConsumer<String, String> output) {
         TranslationGuard.Load load = LOAD.get();
         if (load == null) {
             return output;
@@ -145,8 +145,8 @@ public final class TranslationGuard {
         }
     }
 
-    private static boolean ours(class_3298 resource) {
-        return resource.method_45304() instanceof ModPackResources pack ? ours(pack.getFabricModMetadata()) : ourMods().contains(resource.method_14480());
+    private static boolean ours(Resource resource) {
+        return resource.getPack() instanceof ModPackResources pack ? ours(pack.getFabricModMetadata()) : ourMods().contains(resource.getPackId());
     }
 
     private static Set<String> ourMods() {
@@ -187,13 +187,13 @@ public final class TranslationGuard {
                         }
                     }
 
-                    class_315 options = class_310.method_1551().field_1690;
+                    GameOptions options = MinecraftClient.getInstance().options;
                     if (options != null) {
-                        for (class_304 mapping : options.field_1839) {
-                            class_2960 category = mapping.method_1423().comp_4879();
-                            if (namespaces.contains(category.method_12836())) {
-                                collected.add(mapping.method_1431());
-                                collected.add("key.category." + category.method_12836() + "." + category.method_12832());
+                        for (KeyBinding mapping : options.allKeys) {
+                            Identifier category = mapping.getCategory().id();
+                            if (namespaces.contains(category.getNamespace())) {
+                                collected.add(mapping.getId());
+                                collected.add("key.category." + category.getNamespace() + "." + category.getPath());
                             }
                         }
                     }
@@ -239,8 +239,8 @@ public final class TranslationGuard {
                                         if (json.isJsonObject()) {
                                             keys.addAll(json.getAsJsonObject().keySet());
                                         }
-                                    } catch (RuntimeException | IOException var16) {
-                                        LOGGER.warn("Could not read {}", file, var16);
+                                    } catch (RuntimeException | IOException e) {
+                                        LOGGER.warn("Could not read {}", file, e);
                                     }
                                 }
                             }
@@ -253,52 +253,52 @@ public final class TranslationGuard {
 
     private static List<Path> list(Path directory) {
         try {
-            List var2;
+            List list2;
             try (Stream<Path> entries = Files.list(directory)) {
-                var2 = entries.toList();
+                list2 = entries.toList();
             }
 
-            return var2;
-        } catch (IOException var6) {
-            LOGGER.warn("Could not list {}", directory, var6);
+            return list2;
+        } catch (IOException e) {
+            LOGGER.warn("Could not list {}", directory, e);
             return List.of();
         }
     }
 
     @Environment(EnvType.CLIENT)
-    private static final class GuardedLanguage extends class_2477 {
-        private final class_2477 real;
+    private static final class GuardedLanguage extends Language {
+        private final Language real;
         private final Set<String> hidden;
 
-        GuardedLanguage(class_2477 real, Set<String> hidden) {
+        GuardedLanguage(Language real, Set<String> hidden) {
             this.real = real;
             this.hidden = hidden;
         }
 
-        public String method_4679(String key, String fallback) {
+        public String get(String key, String fallback) {
             TranslationGuard.Snapshot current = TranslationGuard.snapshot;
             if (current != null) {
-                return current.provided().contains(key) ? current.clean().getOrDefault(key, fallback) : this.real.method_4679(key, fallback);
+                return current.provided().contains(key) ? current.clean().getOrDefault(key, fallback) : this.real.get(key, fallback);
             } else {
-                return this.hidden.contains(key) ? fallback : this.real.method_4679(key, fallback);
+                return this.hidden.contains(key) ? fallback : this.real.get(key, fallback);
             }
         }
 
-        public boolean method_4678(String key) {
+        public boolean hasTranslation(String key) {
             TranslationGuard.Snapshot current = TranslationGuard.snapshot;
             if (current != null) {
-                return current.provided().contains(key) ? current.clean().containsKey(key) : this.real.method_4678(key);
+                return current.provided().contains(key) ? current.clean().containsKey(key) : this.real.hasTranslation(key);
             } else {
-                return !this.hidden.contains(key) && this.real.method_4678(key);
+                return !this.hidden.contains(key) && this.real.hasTranslation(key);
             }
         }
 
-        public boolean method_29428() {
-            return this.real.method_29428();
+        public boolean isRightToLeft() {
+            return this.real.isRightToLeft();
         }
 
-        public class_5481 method_30934(class_5348 text) {
-            return this.real.method_30934(text);
+        public OrderedText reorder(StringVisitable text) {
+            return this.real.reorder(text);
         }
     }
 

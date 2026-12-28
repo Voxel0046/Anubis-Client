@@ -50,7 +50,7 @@ public final class AnubisKeys {
             try {
                 int action = reader.get(window, key);
                 return action != 1 && action != 2 ? 0 : 1;
-            } catch (IndexOutOfBoundsException var10) {
+            } catch (IndexOutOfBoundsException ignored) {
                 synchronized (STATES) {
                     AnubisKeys.State state = state(window);
                     state.unavailable[key] = true;
@@ -84,7 +84,7 @@ public final class AnubisKeys {
 
     @Environment(EnvType.CLIENT)
     interface KeyReader {
-        int get(long var1, int var3);
+        int get(long l, int val);
     }
 
     @Environment(EnvType.CLIENT)

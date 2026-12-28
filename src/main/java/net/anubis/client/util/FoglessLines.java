@@ -1,73 +1,73 @@
 package net.anubis.client.util;
 
-import com.example.client.mixin.AccessorGameRenderer;
+import net.anubis.client.mixin.AccessorGameRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12179;
-import net.minecraft.class_12180;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_4184;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.DrawStyle;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import org.joml.Vector3fc;
 
 @Environment(EnvType.CLIENT)
 public final class FoglessLines {
     private static final double NEAR = 0.05;
-    private final class_243 eye;
+    private final Vec3d eye;
     private final Vector3fc forward;
     private final double pixelPerDepth;
-    private class_12179 lastFill;
+    private DrawStyle lastFill;
     private int lastArgb;
 
-    private FoglessLines(class_243 eye, Vector3fc forward, double pixelPerDepth) {
+    private FoglessLines(Vec3d eye, Vector3fc forward, double pixelPerDepth) {
         this.eye = eye;
         this.forward = forward;
         this.pixelPerDepth = pixelPerDepth;
     }
 
     public static FoglessLines forFrame(float partialTick) {
-        class_4184 camera = class_310.method_1551().field_1773.method_19418();
-        return new FoglessLines(camera.method_71156(), camera.method_19335(), pixelScale(partialTick));
+        Camera camera = MinecraftClient.getInstance().gameRenderer.getCamera();
+        return new FoglessLines(camera.getCameraPos(), camera.getHorizontalPlane(), pixelScale(partialTick));
     }
 
     public static double pixelScale(float partialTick) {
-        class_310 mc = class_310.method_1551();
-        class_4184 camera = mc.field_1773.method_19418();
-        float fov = ((AccessorGameRenderer)mc.field_1773).anubis$getFov(camera, partialTick, true);
-        return 2.0 * Math.tan(Math.toRadians(fov) * 0.5) / Math.max(1, mc.method_22683().method_4506());
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Camera camera = mc.gameRenderer.getCamera();
+        float fov = ((AccessorGameRenderer)mc.gameRenderer).anubis$getFov(camera, partialTick, true);
+        return 2.0 * Math.tan(Math.toRadians(fov) * 0.5) / Math.max(1, mc.getWindow().getFramebufferHeight());
     }
 
-    public static FoglessLines forView(class_243 eye, Vector3fc forward, double pixelPerDepth) {
+    public static FoglessLines forView(Vec3d eye, Vector3fc forward, double pixelPerDepth) {
         return new FoglessLines(eye, forward, pixelPerDepth);
     }
 
-    public void line(class_243 from, class_243 to, int argb, float width) {
+    public void line(Vec3d from, Vec3d to, int argb, float width) {
         if (MobilePerformance.active()) {
-            this.scalarLine(from.field_1352, from.field_1351, from.field_1350, to.field_1352, to.field_1351, to.field_1350, argb, width);
+            this.scalarLine(from.x, from.y, from.z, to.x, to.y, to.z, argb, width);
         } else {
             double depthFrom = this.depth(from);
             double depthTo = this.depth(to);
             if (!(depthFrom < 0.05) || !(depthTo < 0.05)) {
                 if (depthFrom < 0.05) {
-                    from = from.method_35590(to, (0.05 - depthFrom) / (depthTo - depthFrom));
+                    from = from.lerp(to, (0.05 - depthFrom) / (depthTo - depthFrom));
                     depthFrom = 0.05;
                 } else if (depthTo < 0.05) {
-                    to = to.method_35590(from, (0.05 - depthTo) / (depthFrom - depthTo));
+                    to = to.lerp(from, (0.05 - depthTo) / (depthFrom - depthTo));
                     depthTo = 0.05;
                 }
 
-                class_243 side = from.method_1020(this.eye).method_1036(to.method_1020(from));
-                double length = side.method_1033();
+                Vec3d side = from.subtract(this.eye).crossProduct(to.subtract(from));
+                double length = side.length();
                 if (!(length < 1.0E-9)) {
                     double scale = width * 0.5 * this.pixelPerDepth / length;
-                    class_243 atFrom = side.method_1021(scale * depthFrom);
-                    class_243 atTo = side.method_1021(scale * depthTo);
-                    class_12180.method_75547(
-                            from.method_1019(atFrom), to.method_1019(atTo), to.method_1020(atTo), from.method_1020(atFrom), class_12179.method_75539(argb)
+                    Vec3d atFrom = side.multiply(scale * depthFrom);
+                    Vec3d atTo = side.multiply(scale * depthTo);
+                    GizmoDrawing.quad(
+                            from.add(atFrom), to.add(atTo), to.subtract(atTo), from.subtract(atFrom), DrawStyle.filled(argb)
                         )
-                        .method_75533();
+                        .ignoreOcclusion();
                 }
             }
         }
@@ -77,7 +77,7 @@ public final class FoglessLines {
         if (MobilePerformance.active()) {
             this.scalarLine(fromX, fromY, fromZ, toX, toY, toZ, argb, width);
         } else {
-            this.line(new class_243(fromX, fromY, fromZ), new class_243(toX, toY, toZ), argb, width);
+            this.line(new Vec3d(fromX, fromY, fromZ), new Vec3d(toX, toY, toZ), argb, width);
         }
     }
 
@@ -87,21 +87,21 @@ public final class FoglessLines {
         if (!(depthFrom < 0.05) || !(depthTo < 0.05)) {
             if (depthFrom < 0.05) {
                 double amount = (0.05 - depthFrom) / (depthTo - depthFrom);
-                fromX = class_3532.method_16436(amount, fromX, toX);
-                fromY = class_3532.method_16436(amount, fromY, toY);
-                fromZ = class_3532.method_16436(amount, fromZ, toZ);
+                fromX = MathHelper.lerp(amount, fromX, toX);
+                fromY = MathHelper.lerp(amount, fromY, toY);
+                fromZ = MathHelper.lerp(amount, fromZ, toZ);
                 depthFrom = 0.05;
             } else if (depthTo < 0.05) {
                 double amount = (0.05 - depthTo) / (depthFrom - depthTo);
-                toX = class_3532.method_16436(amount, toX, fromX);
-                toY = class_3532.method_16436(amount, toY, fromY);
-                toZ = class_3532.method_16436(amount, toZ, fromZ);
+                toX = MathHelper.lerp(amount, toX, fromX);
+                toY = MathHelper.lerp(amount, toY, fromY);
+                toZ = MathHelper.lerp(amount, toZ, fromZ);
                 depthTo = 0.05;
             }
 
-            double ax = fromX - this.eye.field_1352;
-            double ay = fromY - this.eye.field_1351;
-            double az = fromZ - this.eye.field_1350;
+            double ax = fromX - this.eye.x;
+            double ay = fromY - this.eye.y;
+            double az = fromZ - this.eye.z;
             double bx = toX - fromX;
             double by = toY - fromY;
             double bz = toZ - fromZ;
@@ -120,29 +120,29 @@ public final class FoglessLines {
                 double ty = sy * endScale;
                 double tz = sz * endScale;
                 if (this.lastFill == null || this.lastArgb != argb) {
-                    this.lastFill = class_12179.method_75539(argb);
+                    this.lastFill = DrawStyle.filled(argb);
                     this.lastArgb = argb;
                 }
 
-                class_12180.method_75547(
-                        new class_243(fromX + fx, fromY + fy, fromZ + fz),
-                        new class_243(toX + tx, toY + ty, toZ + tz),
-                        new class_243(toX - tx, toY - ty, toZ - tz),
-                        new class_243(fromX - fx, fromY - fy, fromZ - fz),
+                GizmoDrawing.quad(
+                        new Vec3d(fromX + fx, fromY + fy, fromZ + fz),
+                        new Vec3d(toX + tx, toY + ty, toZ + tz),
+                        new Vec3d(toX - tx, toY - ty, toZ - tz),
+                        new Vec3d(fromX - fx, fromY - fy, fromZ - fz),
                         this.lastFill
                     )
-                    .method_75533();
+                    .ignoreOcclusion();
             }
         }
     }
 
-    public void box(class_238 box, int argb, float width) {
-        double x0 = box.field_1323;
-        double y0 = box.field_1322;
-        double z0 = box.field_1321;
-        double x1 = box.field_1320;
-        double y1 = box.field_1325;
-        double z1 = box.field_1324;
+    public void box(Box box, int argb, float width) {
+        double x0 = box.minX;
+        double y0 = box.minY;
+        double z0 = box.minZ;
+        double x1 = box.maxX;
+        double y1 = box.maxY;
+        double z1 = box.maxZ;
         if (MobilePerformance.active()) {
             for (int level = 0; level < 2; level++) {
                 double y = level == 0 ? y0 : y1;
@@ -158,26 +158,26 @@ public final class FoglessLines {
             this.scalarLine(x0, y0, z1, x0, y1, z1, argb, width);
         } else {
             for (double y : new double[]{y0, y1}) {
-                this.line(new class_243(x0, y, z0), new class_243(x1, y, z0), argb, width);
-                this.line(new class_243(x1, y, z0), new class_243(x1, y, z1), argb, width);
-                this.line(new class_243(x1, y, z1), new class_243(x0, y, z1), argb, width);
-                this.line(new class_243(x0, y, z1), new class_243(x0, y, z0), argb, width);
+                this.line(new Vec3d(x0, y, z0), new Vec3d(x1, y, z0), argb, width);
+                this.line(new Vec3d(x1, y, z0), new Vec3d(x1, y, z1), argb, width);
+                this.line(new Vec3d(x1, y, z1), new Vec3d(x0, y, z1), argb, width);
+                this.line(new Vec3d(x0, y, z1), new Vec3d(x0, y, z0), argb, width);
             }
 
-            this.line(new class_243(x0, y0, z0), new class_243(x0, y1, z0), argb, width);
-            this.line(new class_243(x1, y0, z0), new class_243(x1, y1, z0), argb, width);
-            this.line(new class_243(x1, y0, z1), new class_243(x1, y1, z1), argb, width);
-            this.line(new class_243(x0, y0, z1), new class_243(x0, y1, z1), argb, width);
+            this.line(new Vec3d(x0, y0, z0), new Vec3d(x0, y1, z0), argb, width);
+            this.line(new Vec3d(x1, y0, z0), new Vec3d(x1, y1, z0), argb, width);
+            this.line(new Vec3d(x1, y0, z1), new Vec3d(x1, y1, z1), argb, width);
+            this.line(new Vec3d(x0, y0, z1), new Vec3d(x0, y1, z1), argb, width);
         }
     }
 
-    private double depth(class_243 point) {
-        return (point.field_1352 - this.eye.field_1352) * this.forward.x()
-            + (point.field_1351 - this.eye.field_1351) * this.forward.y()
-            + (point.field_1350 - this.eye.field_1350) * this.forward.z();
+    private double depth(Vec3d point) {
+        return (point.x - this.eye.x) * this.forward.x()
+            + (point.y - this.eye.y) * this.forward.y()
+            + (point.z - this.eye.z) * this.forward.z();
     }
 
     private double depth(double x, double y, double z) {
-        return (x - this.eye.field_1352) * this.forward.x() + (y - this.eye.field_1351) * this.forward.y() + (z - this.eye.field_1350) * this.forward.z();
+        return (x - this.eye.x) * this.forward.x() + (y - this.eye.y) * this.forward.y() + (z - this.eye.z) * this.forward.z();
     }
 }

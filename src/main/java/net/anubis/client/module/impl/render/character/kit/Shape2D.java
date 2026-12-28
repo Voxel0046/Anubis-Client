@@ -14,7 +14,7 @@ public abstract class Shape2D {
     protected Shape2D() {
     }
 
-    public abstract float distance(float var1, float var2);
+    public abstract float distance(float f, float f2);
 
     protected final void bounds(float minX, float minY, float maxX, float maxY) {
         this.minX = Math.min(minX, maxX);
@@ -266,7 +266,7 @@ public abstract class Shape2D {
 
     @Environment(EnvType.CLIENT)
     public interface Field {
-        float distance(float var1, float var2);
+        float distance(float f, float f2);
     }
 
     @Environment(EnvType.CLIENT)

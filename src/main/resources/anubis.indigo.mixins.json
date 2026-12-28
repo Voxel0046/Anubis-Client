@@ -1,7 +1,7 @@
 {
   "required": false,
-  "package": "com.example.client.mixin.indigo",
-  "plugin": "com.example.client.mixin.indigo.AnubisIndigoMixinPlugin",
+  "package": "net.anubis.client.mixin.indigo",
+  "plugin": "net.anubis.client.mixin.indigo.AnubisIndigoMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "MixinAbstractTerrainRenderContext"

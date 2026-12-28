@@ -7,19 +7,19 @@ import java.util.Locale;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1792;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_1887;
-import net.minecraft.class_1890;
-import net.minecraft.class_2960;
-import net.minecraft.class_6880;
-import net.minecraft.class_7923;
-import net.minecraft.class_9304;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
 
 @Environment(EnvType.CLIENT)
 record Product(
-    class_1792 item,
+    Item item,
     String id,
     String search,
     String displayName,
@@ -31,10 +31,10 @@ record Product(
     long fixedPrice,
     long bidIncrement,
     long maxPrice,
-    Predicate<class_1799> filter
+    Predicate<ItemStack> filter
 ) {
     Product(
-        class_1792 item,
+        Item item,
         String id,
         String search,
         String displayName,
@@ -50,7 +50,7 @@ record Product(
         this(item, id, search, displayName, minPrice, enchants, restock, orderAmount, beatTopOrder, fixedPrice, bidIncrement, maxPrice, null);
     }
 
-    static class_1792 resolveItem(String raw) {
+    static Item resolveItem(String raw) {
         String text = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
         if (text.isEmpty()) {
             return null;
@@ -59,18 +59,18 @@ record Product(
                 text = "minecraft:" + text;
             }
 
-            class_2960 id = class_2960.method_12829(text);
-            if (id != null && class_7923.field_41178.method_10250(id)) {
-                class_1792 item = (class_1792)class_7923.field_41178.method_63535(id);
-                return item == class_1802.field_8162 ? null : item;
+            Identifier id = Identifier.tryParse(text);
+            if (id != null && Registries.ITEM.containsId(id)) {
+                Item item = (Item)Registries.ITEM.get(id);
+                return item == Items.AIR ? null : item;
             } else {
                 return null;
             }
         }
     }
 
-    static String searchText(class_1792 item) {
-        return class_7923.field_41178.method_10221(item).method_12832().replace('_', ' ');
+    static String searchText(Item item) {
+        return Registries.ITEM.getId(item).getPath().replace('_', ' ');
     }
 
     static List<Product.Enchant> parseEnchants(String raw) {
@@ -107,19 +107,19 @@ record Product(
         try {
             int value = Integer.parseInt(raw);
             return value >= 1 && value <= 10 ? value : 0;
-        } catch (NumberFormatException var2) {
+        } catch (NumberFormatException ignored) {
             return ServerText.roman(raw);
         }
     }
 
-    boolean matches(class_1799 stack) {
-        if (!stack.method_7960() && stack.method_31574(this.item)) {
+    boolean matches(ItemStack stack) {
+        if (!stack.isEmpty() && stack.isOf(this.item)) {
             if (this.filter != null) {
                 return this.filter.test(stack);
             } else if (this.enchants.isEmpty()) {
                 return true;
             } else {
-                class_9304 present = class_1890.method_57532(stack);
+                ItemEnchantmentsComponent present = EnchantmentHelper.getEnchantments(stack);
 
                 for (Product.Enchant wanted : this.enchants) {
                     if (levelOf(present, wanted.key()) < wanted.level()) {
@@ -134,9 +134,9 @@ record Product(
         }
     }
 
-    static boolean enchantsMatch(class_1799 stack, List<Product.Enchant> wanted, boolean exact) {
-        class_9304 present = class_1890.method_57532(stack);
-        if (exact && present.method_57541() != wanted.size()) {
+    static boolean enchantsMatch(ItemStack stack, List<Product.Enchant> wanted, boolean exact) {
+        ItemEnchantmentsComponent present = EnchantmentHelper.getEnchantments(stack);
+        if (exact && present.getSize() != wanted.size()) {
             return false;
         } else {
             for (Product.Enchant enchant : wanted) {
@@ -150,9 +150,9 @@ record Product(
         }
     }
 
-    private static int levelOf(class_9304 present, String key) {
-        for (Entry<class_6880<class_1887>> entry : present.method_57539()) {
-            String path = entry.getKey().method_40230().map(k -> k.method_29177().method_12832()).orElse("");
+    private static int levelOf(ItemEnchantmentsComponent present, String key) {
+        for (Entry<RegistryEntry<Enchantment>> entry : present.getEnchantmentEntries()) {
+            String path = entry.getKey().getKey().map(k -> k.getValue().getPath()).orElse("");
             if (ServerText.key(path).equals(key)) {
                 return entry.getIntValue();
             }
@@ -163,7 +163,7 @@ record Product(
 
     boolean nameMatches(String label, boolean loose) {
         String key = ServerText.key(label);
-        String byId = ServerText.key(class_7923.field_41178.method_10221(this.item).method_12832());
+        String byId = ServerText.key(Registries.ITEM.getId(this.item).getPath());
         String byName = ServerText.key(this.displayName);
         return !key.equals(byId) && !key.equals(byName) ? loose && (key.endsWith(byId) || !byName.isEmpty() && key.endsWith(byName)) : true;
     }

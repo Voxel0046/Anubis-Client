@@ -292,17 +292,17 @@ public final class Proxies {
                         this.readOnly = true;
                         LOGGER.warn("[Anubis] Proxy list version {} is newer than supported {}; skipping load", version, 1);
                     } else {
-                        JsonElement var7 = root.get("proxies");
-                        if (var7 instanceof JsonArray) {
-                            for (JsonElement element : (JsonArray)var7) {
+                        JsonElement element2 = root.get("proxies");
+                        if (element2 instanceof JsonArray) {
+                            for (JsonElement element : (JsonArray)element2) {
                                 if (element instanceof JsonObject entry) {
                                     saved.add(readEntry(entry));
                                 }
                             }
                         }
                     }
-                } catch (RuntimeException | IOException var12) {
-                    LOGGER.warn("[Anubis] Failed to load the proxy list; starting empty", var12);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load the proxy list; starting empty", e);
                     saved.clear();
                     this.setAside(path);
                 }
@@ -317,8 +317,8 @@ public final class Proxies {
     private void setAside(Path path) {
         try {
             Files.move(path, path.resolveSibling(path.getFileName() + ".corrupt"), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException var3) {
-            LOGGER.warn("[Anubis] Couldn't move the broken proxy list aside; not saving proxies this session", var3);
+        } catch (IOException e) {
+            LOGGER.warn("[Anubis] Couldn't move the broken proxy list aside; not saving proxies this session", e);
             this.readOnly = true;
         }
     }
@@ -389,11 +389,11 @@ public final class Proxies {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var9) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var11) {
-                LOGGER.warn("[Anubis] Failed to save the proxy list", var11);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save the proxy list", e);
             }
         }
     }

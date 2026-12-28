@@ -8,13 +8,13 @@ import java.io.Reader;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1011;
-import net.minecraft.class_2561;
-import net.minecraft.class_2583;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_3298;
-import net.minecraft.class_5348;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.resource.Resource;
+import net.minecraft.text.StringVisitable;
+import net.minecraft.text.Style;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 @Environment(EnvType.CLIENT)
 final class OverlayArt {
@@ -70,17 +70,17 @@ final class OverlayArt {
     }
 
     private static OverlayArt.Image image(String path) {
-        class_3298 resource = (class_3298)class_310.method_1551().method_1478().method_14486(class_2960.method_60656(path)).orElse(null);
+        Resource resource = (Resource)MinecraftClient.getInstance().getResourceManager().getResource(Identifier.ofVanilla(path)).orElse(null);
         if (resource == null) {
             return null;
         } else {
             try {
-                OverlayArt.Image var13;
-                try (InputStream in = resource.method_14482()) {
-                    class_1011 image = class_1011.method_4309(in);
+                OverlayArt.Image image2;
+                try (InputStream in = resource.getInputStream()) {
+                    NativeImage image = NativeImage.read(in);
 
                     try {
-                        int[] abgr = image.method_48463();
+                        int[] abgr = image.copyPixelsAbgr();
                         int[] out = new int[abgr.length];
 
                         for (int i = 0; i < abgr.length; i++) {
@@ -88,17 +88,17 @@ final class OverlayArt {
                             out[i] = Canvas.premultiply(a << 24 | (abgr[i] & 0xFF) << 16 | (abgr[i] >>> 8 & 0xFF) << 8 | abgr[i] >>> 16 & 0xFF, a);
                         }
 
-                        var13 = new OverlayArt.Image(out, image.method_4307(), image.method_4323());
-                    } catch (Throwable var10) {
+                        image2 = new OverlayArt.Image(out, image.getWidth(), image.getHeight());
+                    } catch (Throwable e) {
                         if (image != null) {
                             try {
                                 image.close();
-                            } catch (Throwable var9) {
-                                var10.addSuppressed(var9);
+                            } catch (Throwable suppressed) {
+                                e.addSuppressed(suppressed);
                             }
                         }
 
-                        throw var10;
+                        throw e;
                     }
 
                     if (image != null) {
@@ -106,8 +106,8 @@ final class OverlayArt {
                     }
                 }
 
-                return var13;
-            } catch (RuntimeException | IOException var12) {
+                return image2;
+            } catch (RuntimeException | IOException ignored) {
                 return null;
             }
         }
@@ -118,16 +118,16 @@ final class OverlayArt {
         if (image == null) {
             return null;
         } else {
-            class_3298 meta = (class_3298)class_310.method_1551().method_1478().method_14486(class_2960.method_60656(path + ".mcmeta")).orElse(null);
+            Resource meta = (Resource)MinecraftClient.getInstance().getResourceManager().getResource(Identifier.ofVanilla(path + ".mcmeta")).orElse(null);
             if (meta != null) {
-                try (Reader reader = meta.method_43039()) {
+                try (Reader reader = meta.getReader()) {
                     JsonObject scaling = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("gui").getAsJsonObject("scaling");
                     if (scaling.has("border")) {
                         border = scaling.get("border").getAsInt();
                     }
 
                     stretch = scaling.has("stretch_inner") && scaling.get("stretch_inner").getAsBoolean();
-                } catch (RuntimeException | IOException var10) {
+                } catch (RuntimeException | IOException ignored) {
                 }
             }
 
@@ -177,19 +177,19 @@ final class OverlayArt {
         }
     }
 
-    static void text(Canvas canvas, class_2561 text, int x, int y, int scale, int argb, boolean shadow) {
+    static void text(Canvas canvas, Text text, int x, int y, int scale, int argb, boolean shadow) {
         load();
         if (glyphs != null) {
             int[] cursor = new int[]{x};
-            text.method_27658((style, piece) -> {
-                int color = style.method_10973() != null ? argb & 0xFF000000 | style.method_10973().method_27716() : argb;
+            text.visit((style, piece) -> {
+                int color = style.getColor() != null ? argb & 0xFF000000 | style.getColor().getRgb() : argb;
                 int i = 0;
 
                 while (i < piece.length()) {
                     int cp = piece.codePointAt(i);
                     i += Character.charCount(cp);
                     int advance = advance(cp, style);
-                    if (cp < 128 && cp > 32 && !style.method_10987()) {
+                    if (cp < 128 && cp > 32 && !style.isObfuscated()) {
                         if (shadow) {
                             glyph(canvas, cp, cursor[0] + 1, y + 1, scale, color & 0xFF000000 | (color & 16579836) >> 2, style);
                         }
@@ -197,11 +197,11 @@ final class OverlayArt {
                         glyph(canvas, cp, cursor[0], y, scale, color, style);
                     }
 
-                    if (style.method_10986()) {
+                    if (style.isStrikethrough()) {
                         canvas.rect(cursor[0] * scale, (y + 4) * scale, advance * scale, scale, color);
                     }
 
-                    if (style.method_10965()) {
+                    if (style.isUnderlined()) {
                         canvas.rect(cursor[0] * scale, (y + 8) * scale, advance * scale, scale, color);
                     }
 
@@ -209,21 +209,21 @@ final class OverlayArt {
                 }
 
                 return Optional.empty();
-            }, class_2583.field_24360);
+            }, Style.EMPTY);
         }
     }
 
-    private static int advance(int cp, class_2583 style) {
-        return class_310.method_1551().field_1772.method_27525(class_5348.method_29431(new String(Character.toChars(cp)), style));
+    private static int advance(int cp, Style style) {
+        return MinecraftClient.getInstance().textRenderer.getWidth(StringVisitable.styled(new String(Character.toChars(cp)), style));
     }
 
-    private static void glyph(Canvas canvas, int cp, int x, int y, int scale, int argb, class_2583 style) {
+    private static void glyph(Canvas canvas, int cp, int x, int y, int scale, int argb, Style style) {
         int cellX = cp % 16 * 8;
         int cellY = cp / 16 * 8;
         int stride = 128;
 
         for (int row = 0; row < 8; row++) {
-            int shear = style.method_10966() && row < 4 ? 1 : 0;
+            int shear = style.isItalic() && row < 4 ? 1 : 0;
             int col = 0;
 
             while (col < 8) {
@@ -237,7 +237,7 @@ final class OverlayArt {
                     }
 
                     canvas.rect((x + start + shear) * scale, (y + row) * scale, (col - start) * scale, scale, argb);
-                    if (style.method_10984()) {
+                    if (style.isBold()) {
                         canvas.rect((x + start + shear + 1) * scale, (y + row) * scale, (col - start) * scale, scale, argb);
                     }
                 }

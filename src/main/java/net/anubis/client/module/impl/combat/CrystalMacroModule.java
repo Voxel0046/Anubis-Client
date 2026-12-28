@@ -15,22 +15,22 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1511;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2246;
-import net.minecraft.class_2338;
-import net.minecraft.class_239;
-import net.minecraft.class_2680;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_3489;
-import net.minecraft.class_3965;
-import net.minecraft.class_3966;
-import net.minecraft.class_638;
-import net.minecraft.class_746;
-import net.minecraft.class_239.class_240;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
 
 @Environment(EnvType.CLIENT)
 public final class CrystalMacroModule extends ClientModule {
@@ -45,13 +45,13 @@ public final class CrystalMacroModule extends ClientModule {
     private int savedSlot = -1;
     private int ownSlot = -1;
     private int ticksSinceAction = 1000;
-    private class_1799 lastMain;
+    private ItemStack lastMain;
     private int mainAge = 1000;
     private int pendingBreakId = -1;
     private int pendingBreakAge = 1000;
-    private class_2338 pendingCrystalBase;
+    private BlockPos pendingCrystalBase;
     private int pendingCrystalAge = 1000;
-    private class_2338 pendingObsidian;
+    private BlockPos pendingObsidian;
     private int pendingObsidianAge = 1000;
 
     public CrystalMacroModule() {
@@ -80,9 +80,9 @@ public final class CrystalMacroModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.endHold(mc);
-        class_746 player = mc.field_1724;
+        ClientPlayerEntity player = mc.player;
         if (player != null && !hotbarTakenByOther()) {
             this.restoreSlot(player);
         }
@@ -92,11 +92,11 @@ public final class CrystalMacroModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.ageCounters();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.field_1687 != null && mc.field_1761 != null && !player.method_29504()) {
-            class_1799 main = player.method_6047();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.world != null && mc.interactionManager != null && !player.isDead()) {
+            ItemStack main = player.getMainHandStack();
             if (main != this.lastMain) {
                 this.lastMain = main;
                 this.mainAge = 0;
@@ -104,7 +104,7 @@ public final class CrystalMacroModule extends ClientModule {
 
             if (!this.holdActive(mc, player)) {
                 this.endHold(mc);
-                if (mc.field_1755 == null && !hotbarTakenByOther() && !MeleeAttacks.actedThisTick(player)) {
+                if (mc.currentScreen == null && !hotbarTakenByOther() && !MeleeAttacks.actedThisTick(player)) {
                     this.restoreSlot(player);
                 }
             } else if (!AutoInvTotemModule.wantsHotbar() && !CombatMacroLock.heldByOther(this)) {
@@ -113,7 +113,7 @@ public final class CrystalMacroModule extends ClientModule {
                         this.endHold(mc);
                         return;
                     }
-                } else if (player.method_6115() || !this.ownsSelection(player) && !activationAllows(player)) {
+                } else if (player.isUsingItem() || !this.ownsSelection(player) && !activationAllows(player)) {
                     return;
                 }
 
@@ -155,20 +155,20 @@ public final class CrystalMacroModule extends ClientModule {
 
     @EventHandler
     public void onAttack(PlayerAttackEntityEvent event) {
-        if (event.target instanceof class_1511 crystal && crystal.method_73183().method_8608()) {
+        if (event.target instanceof EndCrystalEntity crystal && crystal.getEntityWorld().isClient()) {
             this.markBreak(crystal);
         }
     }
 
-    private boolean holdActive(class_310 mc, class_746 player) {
-        return MeleeAttacks.canAct(mc) && mc.method_1569() && !player.method_7325() && Crystals.isPhysicallyDown(mc, mc.field_1690.field_1904);
+    private boolean holdActive(MinecraftClient mc, ClientPlayerEntity player) {
+        return MeleeAttacks.canAct(mc) && mc.isWindowFocused() && !player.isSpectator() && Crystals.isPhysicallyDown(mc, mc.options.useKey);
     }
 
     private static boolean hotbarTakenByOther() {
         return AutoEatModule.isEating() || AutoInvTotemModule.wantsHotbar();
     }
 
-    private boolean keepEngaged(class_746 player) {
+    private boolean keepEngaged(ClientPlayerEntity player) {
         if (this.ownsSelection(player)) {
             return true;
         } else {
@@ -177,33 +177,33 @@ public final class CrystalMacroModule extends ClientModule {
         }
     }
 
-    private boolean ownsSelection(class_746 player) {
-        return this.ownSlot != -1 && player.method_31548().method_67532() == this.ownSlot;
+    private boolean ownsSelection(ClientPlayerEntity player) {
+        return this.ownSlot != -1 && player.getInventory().getSelectedSlot() == this.ownSlot;
     }
 
-    private static boolean activationAllows(class_746 player) {
-        class_1799 main = player.method_6047();
-        class_1799 offhand = player.method_6079();
-        return !main.method_31574(class_1802.field_8301) && (!offhand.method_31574(class_1802.field_8301) || !Crystals.isCombatItem(main))
-            ? (main.method_31573(class_3489.field_42611) || main.method_31573(class_3489.field_42612) || main.method_31574(class_1802.field_49814))
-                && (offhand.method_7960() || offhand.method_31574(class_1802.field_8288))
-                && Crystals.hotbarSlotOf(player.method_31548(), class_1802.field_8301) != -1
+    private static boolean activationAllows(ClientPlayerEntity player) {
+        ItemStack main = player.getMainHandStack();
+        ItemStack offhand = player.getOffHandStack();
+        return !main.isOf(Items.END_CRYSTAL) && (!offhand.isOf(Items.END_CRYSTAL) || !Crystals.isCombatItem(main))
+            ? (main.isIn(ItemTags.SWORDS) || main.isIn(ItemTags.AXES) || main.isOf(Items.MACE))
+                && (offhand.isEmpty() || offhand.isOf(Items.TOTEM_OF_UNDYING))
+                && Crystals.hotbarSlotOf(player.getInventory(), Items.END_CRYSTAL) != -1
             : true;
     }
 
-    private void endHold(class_310 mc) {
+    private void endHold(MinecraftClient mc) {
         CombatMacroLock.release(this);
         if (this.engaged) {
             this.engaged = false;
-            mc.field_1690.field_1904.method_23481(mc.field_1755 == null && Crystals.isPhysicallyDown(mc, mc.field_1690.field_1904));
+            mc.options.useKey.setPressed(mc.currentScreen == null && Crystals.isPhysicallyDown(mc, mc.options.useKey));
         }
     }
 
-    private void restoreSlot(class_746 player) {
+    private void restoreSlot(ClientPlayerEntity player) {
         if (this.ownSlot != -1) {
-            class_1661 inventory = player.method_31548();
-            if (this.switchBack.get() && class_1661.method_7380(this.savedSlot) && this.savedSlot != this.ownSlot && inventory.method_67532() == this.ownSlot) {
-                inventory.method_61496(this.savedSlot);
+            PlayerInventory inventory = player.getInventory();
+            if (this.switchBack.get() && PlayerInventory.isValidHotbarIndex(this.savedSlot) && this.savedSlot != this.ownSlot && inventory.getSelectedSlot() == this.ownSlot) {
+                inventory.setSelectedSlot(this.savedSlot);
             }
 
             this.forgetSlots();
@@ -230,58 +230,58 @@ public final class CrystalMacroModule extends ClientModule {
         CombatMacroLock.release(this);
     }
 
-    private static void suppressVanillaUse(class_310 mc) {
-        class_304 use = mc.field_1690.field_1904;
-        use.method_23481(false);
+    private static void suppressVanillaUse(MinecraftClient mc) {
+        KeyBinding use = mc.options.useKey;
+        use.setPressed(false);
 
-        while (use.method_1436()) {
+        while (use.wasPressed()) {
         }
     }
 
-    private CrystalMacroModule.Plan plan(class_310 mc, class_746 player) {
-        class_239 hit = player.method_76762(1.0F, player);
+    private CrystalMacroModule.Plan plan(MinecraftClient mc, ClientPlayerEntity player) {
+        HitResult hit = player.getCrosshairTarget(1.0F, player);
         int window = Crystals.confirmWindow(mc, player);
-        if (this.pendingCrystalBase != null && Crystals.hasCrystal(mc.field_1687, this.pendingCrystalBase, null)) {
+        if (this.pendingCrystalBase != null && Crystals.hasCrystal(mc.world, this.pendingCrystalBase, null)) {
             this.pendingCrystalBase = null;
         }
 
-        if (hit instanceof class_3966 entityHit) {
-            if (!(entityHit.method_17782() instanceof class_1511 crystal && crystal.method_5805())) {
+        if (hit instanceof EntityHitResult entityHit) {
+            if (!(entityHit.getEntity() instanceof EndCrystalEntity crystal && crystal.isAlive())) {
                 return null;
-            } else if (crystal.method_5628() == this.pendingBreakId && this.pendingBreakAge < window) {
+            } else if (crystal.getId() == this.pendingBreakId && this.pendingBreakAge < window) {
                 return null;
-            } else if (CrystalDamage.endangers(player, CrystalDamage.estimate(crystal.method_73189(), player))) {
+            } else if (CrystalDamage.endangers(player, CrystalDamage.estimate(crystal.getEntityPos(), player))) {
                 return null;
             } else {
                 int weapon = Crystals.weaponRoute(player);
                 return weapon == -1 ? null : CrystalMacroModule.Plan.forBreak(crystal, weapon);
             }
-        } else if (hit instanceof class_3965 blockHit && blockHit.method_17783() == class_240.field_1332) {
-            class_638 level = mc.field_1687;
-            class_2338 pos = blockHit.method_17777();
-            if (!level.method_8621().method_11952(pos)) {
+        } else if (hit instanceof BlockHitResult blockHit && blockHit.getType() == Type.BLOCK) {
+            ClientWorld level = mc.world;
+            BlockPos pos = blockHit.getBlockPos();
+            if (!level.getWorldBorder().contains(pos)) {
                 return null;
             } else {
-                class_2680 state = level.method_8320(pos);
+                BlockState state = level.getBlockState(pos);
                 if (Crystals.isBase(state)) {
                     if (pos.equals(this.pendingCrystalBase) && this.pendingCrystalAge < window) {
                         return null;
                     } else if (!Crystals.canHost(level, pos, null)) {
                         return null;
                     } else {
-                        int route = Crystals.route(player, class_1802.field_8301, state, this.savedSlot);
+                        int route = Crystals.route(player, Items.END_CRYSTAL, state, this.savedSlot);
                         return route == -1 ? null : CrystalMacroModule.Plan.forPlace(CrystalMacroModule.Step.CRYSTAL, blockHit, pos, route);
                     }
                 } else if (!this.autoObsidian.get()) {
                     return null;
-                } else if (Crystals.route(player, class_1802.field_8301, class_2246.field_10540.method_9564(), this.savedSlot) == -1) {
+                } else if (Crystals.route(player, Items.END_CRYSTAL, Blocks.OBSIDIAN.getDefaultState(), this.savedSlot) == -1) {
                     return null;
                 } else {
-                    int route = Crystals.route(player, class_1802.field_8281, state, this.savedSlot);
+                    int route = Crystals.route(player, Items.OBSIDIAN, state, this.savedSlot);
                     if (route == -1) {
                         return null;
                     } else {
-                        class_2338 target = Crystals.obsidianTarget(level, player, blockHit, state);
+                        BlockPos target = Crystals.obsidianTarget(level, player, blockHit, state);
                         return target != null && (!target.equals(this.pendingObsidian) || this.pendingObsidianAge >= window)
                             ? CrystalMacroModule.Plan.forPlace(CrystalMacroModule.Step.OBSIDIAN, blockHit, target, route)
                             : null;
@@ -293,13 +293,13 @@ public final class CrystalMacroModule extends ClientModule {
         }
     }
 
-    private void breakCrystal(class_310 mc, class_746 player, CrystalMacroModule.Plan plan) {
+    private void breakCrystal(MinecraftClient mc, ClientPlayerEntity player, CrystalMacroModule.Plan plan) {
         if (this.ticksSinceAction > this.breakDelay.getInt()) {
             if (plan.route() != -2) {
                 this.select(player, plan.route());
             }
 
-            if (this.mainAge >= 2 || Crystals.enchantsAddDamage(player.method_6047()) || Crystals.dealsDamage(player, class_1799.field_8037)) {
+            if (this.mainAge >= 2 || Crystals.enchantsAddDamage(player.getMainHandStack()) || Crystals.dealsDamage(player, ItemStack.EMPTY)) {
                 if (Crystals.strike(mc, player, plan.crystal())) {
                     MeleeAttacks.claimTick(mc);
                     this.markBreak(plan.crystal());
@@ -309,7 +309,7 @@ public final class CrystalMacroModule extends ClientModule {
         }
     }
 
-    private boolean useOnCrosshair(class_310 mc, class_746 player, NumberSetting delay, CrystalMacroModule.Plan plan) {
+    private boolean useOnCrosshair(MinecraftClient mc, ClientPlayerEntity player, NumberSetting delay, CrystalMacroModule.Plan plan) {
         if (this.ticksSinceAction <= delay.getInt()) {
             return false;
         } else {
@@ -327,20 +327,20 @@ public final class CrystalMacroModule extends ClientModule {
         }
     }
 
-    private void select(class_746 player, int slot) {
-        class_1661 inventory = player.method_31548();
+    private void select(ClientPlayerEntity player, int slot) {
+        PlayerInventory inventory = player.getInventory();
         if (this.savedSlot == -1) {
-            this.savedSlot = inventory.method_67532();
+            this.savedSlot = inventory.getSelectedSlot();
         }
 
-        inventory.method_61496(slot);
+        inventory.setSelectedSlot(slot);
         this.ownSlot = slot;
-        this.lastMain = player.method_6047();
+        this.lastMain = player.getMainHandStack();
         this.mainAge = 0;
     }
 
-    private void markBreak(class_1511 crystal) {
-        this.pendingBreakId = crystal.method_5628();
+    private void markBreak(EndCrystalEntity crystal) {
+        this.pendingBreakId = crystal.getId();
         this.pendingBreakAge = 0;
     }
 
@@ -353,12 +353,12 @@ public final class CrystalMacroModule extends ClientModule {
     }
 
     @Environment(EnvType.CLIENT)
-    private record Plan(CrystalMacroModule.Step step, class_1511 crystal, class_3965 blockHit, class_2338 target, int route) {
-        static CrystalMacroModule.Plan forBreak(class_1511 crystal, int weapon) {
+    private record Plan(CrystalMacroModule.Step step, EndCrystalEntity crystal, BlockHitResult blockHit, BlockPos target, int route) {
+        static CrystalMacroModule.Plan forBreak(EndCrystalEntity crystal, int weapon) {
             return new CrystalMacroModule.Plan(CrystalMacroModule.Step.BREAK, crystal, null, null, weapon);
         }
 
-        static CrystalMacroModule.Plan forPlace(CrystalMacroModule.Step step, class_3965 blockHit, class_2338 target, int route) {
+        static CrystalMacroModule.Plan forPlace(CrystalMacroModule.Step step, BlockHitResult blockHit, BlockPos target, int route) {
             return new CrystalMacroModule.Plan(step, null, blockHit, target, route);
         }
     }

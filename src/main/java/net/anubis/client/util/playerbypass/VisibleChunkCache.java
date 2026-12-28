@@ -96,6 +96,6 @@ public final class VisibleChunkCache {
     @FunctionalInterface
     @Environment(EnvType.CLIENT)
     public interface Flagged {
-        boolean test(long var1, ChunkLightSnapshot var3);
+        boolean test(long l, ChunkLightSnapshot chunkLightSnapshot);
     }
 }

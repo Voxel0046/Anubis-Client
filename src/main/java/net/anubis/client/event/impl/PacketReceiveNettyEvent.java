@@ -4,19 +4,19 @@ import net.anubis.client.event.CancellableEvent;
 import net.anubis.client.event.PooledCancellableEventType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2596;
+import net.minecraft.network.packet.Packet;
 
 @Environment(EnvType.CLIENT)
 public final class PacketReceiveNettyEvent extends CancellableEvent {
     public static final PooledCancellableEventType<PacketReceiveNettyEvent> TYPE = new PooledCancellableEventType<>(
         "PacketReceiveNettyEvent", PacketReceiveNettyEvent::new, 1024
     );
-    public class_2596<?> packet;
+    public Packet<?> packet;
 
     private PacketReceiveNettyEvent() {
     }
 
-    public static boolean dispatchSync(class_2596<?> packet) {
+    public static boolean dispatchSync(Packet<?> packet) {
         if (!TYPE.hasPreListeners()) {
             return false;
         } else {
@@ -24,16 +24,16 @@ public final class PacketReceiveNettyEvent extends CancellableEvent {
             event.packet = packet;
             event.resetCancellation();
 
-            boolean var2;
+            boolean flag;
             try {
                 TYPE.dispatch(event);
-                var2 = event.isCancelled();
+                flag = event.isCancelled();
             } finally {
                 event.packet = null;
                 TYPE.pool.release(event);
             }
 
-            return var2;
+            return flag;
         }
     }
 }

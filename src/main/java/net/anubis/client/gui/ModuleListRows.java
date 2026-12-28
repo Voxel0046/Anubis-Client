@@ -121,6 +121,6 @@ final class ModuleListRows {
     @FunctionalInterface
     @Environment(EnvType.CLIENT)
     interface TextWidth<F> {
-        float of(F var1, int var2, String var3);
+        float of(F f, int val, String str);
     }
 }

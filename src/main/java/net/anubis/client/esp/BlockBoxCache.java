@@ -5,13 +5,13 @@ import java.util.function.LongFunction;
 import net.anubis.client.util.BlockBoxHelper;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2338;
-import net.minecraft.class_238;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 @Environment(EnvType.CLIENT)
 public final class BlockBoxCache {
     private final int capacity;
-    private final LongFunction<class_238> factory;
+    private final LongFunction<Box> factory;
     private final Long2ObjectLinkedOpenHashMap<BlockBoxCache.Entry> boxes = new Long2ObjectLinkedOpenHashMap();
     private float size = Float.NaN;
     private long frame;
@@ -20,7 +20,7 @@ public final class BlockBoxCache {
         this(capacity, null);
     }
 
-    public BlockBoxCache(int capacity, LongFunction<class_238> factory) {
+    public BlockBoxCache(int capacity, LongFunction<Box> factory) {
         this.capacity = Math.max(1, capacity);
         this.factory = factory;
     }
@@ -34,13 +34,13 @@ public final class BlockBoxCache {
         this.frame++;
     }
 
-    public class_238 box(long packed) {
+    public Box box(long packed) {
         BlockBoxCache.Entry hit = (BlockBoxCache.Entry)this.boxes.getAndMoveToLast(packed);
         if (hit != null) {
             hit.frame = this.frame;
             return hit.box;
         } else {
-            class_238 made = this.factory == null ? BlockBoxHelper.scaledBlockBox(class_2338.method_10092(packed), this.size) : this.factory.apply(packed);
+            Box made = this.factory == null ? BlockBoxHelper.scaledBlockBox(BlockPos.fromLong(packed), this.size) : this.factory.apply(packed);
             if (this.boxes.size() == this.capacity) {
                 if (((BlockBoxCache.Entry)this.boxes.get(this.boxes.firstLongKey())).frame == this.frame) {
                     return made;
@@ -60,10 +60,10 @@ public final class BlockBoxCache {
 
     @Environment(EnvType.CLIENT)
     private static final class Entry {
-        final class_238 box;
+        final Box box;
         long frame;
 
-        Entry(class_238 box, long frame) {
+        Entry(Box box, long frame) {
             this.box = box;
             this.frame = frame;
         }

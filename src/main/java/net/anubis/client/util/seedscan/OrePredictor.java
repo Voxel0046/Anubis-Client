@@ -5,7 +5,7 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.shorts.ShortArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2338;
+import net.minecraft.util.math.BlockPos;
 
 @Environment(EnvType.CLIENT)
 public final class OrePredictor {
@@ -65,15 +65,15 @@ public final class OrePredictor {
 
     @Environment(EnvType.CLIENT)
     public interface Inputs {
-        TerrainChunk terrain(int var1, int var2);
+        TerrainChunk terrain(int val, int val2);
 
-        GateHeights gateHeights(int var1, int var2);
+        GateHeights gateHeights(int val, int val2);
 
-        boolean othersMayWrite(int var1, int var2, int var3);
+        boolean othersMayWrite(int val, int val2, int val3);
 
-        byte shown(int var1, int var2, int var3);
+        byte shown(int val, int val2, int val3);
 
-        boolean predictedOre(int var1, int var2, int var3);
+        boolean predictedOre(int val, int val2, int val3);
     }
 
     @Environment(EnvType.CLIENT)
@@ -177,7 +177,7 @@ public final class OrePredictor {
                 base = (byte)(VBlock.isBase(this.terrain(x, z).kind(x, y, z)) ? 1 : 0);
             }
 
-            ShortArrayList own = this.builder.at(class_2338.method_10064(x, y, z));
+            ShortArrayList own = this.builder.at(BlockPos.asLong(x, y, z));
             if (own != null) {
                 for (int n = 0; n < own.size(); n++) {
                     short write = own.getShort(n);

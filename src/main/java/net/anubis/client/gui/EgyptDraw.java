@@ -130,8 +130,8 @@ public final class EgyptDraw {
                 } else {
                     LOGGER.warn("[Anubis+] Missing texture {}", resource);
                 }
-            } catch (RuntimeException | IOException var7) {
-                LOGGER.warn("[Anubis+] Failed to load {}", resource, var7);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis+] Failed to load {}", resource, e);
             }
 
             TEXTURES.put(resource, texture);

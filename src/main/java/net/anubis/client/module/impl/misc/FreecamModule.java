@@ -1,6 +1,6 @@
 package net.anubis.client.module.impl.misc;
 
-import com.example.client.mixin.AccessorMovementClientInput;
+import net.anubis.client.mixin.AccessorMovementClientInput;
 import net.anubis.client.event.impl.TickEvent;
 import net.anubis.client.module.ClientModule;
 import net.anubis.client.module.ModuleCategory;
@@ -10,19 +10,19 @@ import net.anubis.client.module.setting.BooleanSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10185;
-import net.minecraft.class_1297;
-import net.minecraft.class_1657;
-import net.minecraft.class_1923;
-import net.minecraft.class_241;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_315;
-import net.minecraft.class_3532;
-import net.minecraft.class_4050;
-import net.minecraft.class_5498;
-import net.minecraft.class_631;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.client.world.ClientChunkManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.PlayerInput;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec2f;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class FreecamModule extends ClientModule {
@@ -48,15 +48,15 @@ public final class FreecamModule extends ClientModule {
     private final BooleanSetting scrollSpeed = this.addSetting("scroll-speed", new BooleanSetting("Scroll Speed", true));
     private final BooleanSetting scrollResets = this.addSetting("scroll-resets", new BooleanSetting("Reset Scroll Speed", true));
     private final NumberSetting chunkDistance = this.addSetting("chunk-distance", new NumberSetting("Chunks", 12.0F, 2.0F, 32.0F).step(1.0F));
-    private class_243 pos = class_243.field_1353;
-    private class_243 prev = class_243.field_1353;
+    private Vec3d pos = Vec3d.ZERO;
+    private Vec3d prev = Vec3d.ZERO;
     private float yaw;
     private float pitch;
     private boolean flyingBefore;
     private boolean cullBefore;
-    private class_5498 viewBefore;
+    private Perspective viewBefore;
     private boolean viewPushed;
-    private class_1923 focus;
+    private ChunkPos focus;
     private int radius = -1;
     private boolean waiting;
     private boolean live;
@@ -84,7 +84,7 @@ public final class FreecamModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         boolean wasLive = this.live;
         this.waiting = false;
         this.live = false;
@@ -96,27 +96,27 @@ public final class FreecamModule extends ClientModule {
         this.learn = 0;
         this.scrolled = 1.0F;
         if (this.viewPushed) {
-            mc.field_1690.method_31043(this.viewBefore);
+            mc.options.setPerspective(this.viewBefore);
             this.viewPushed = false;
         }
 
         if (wasLive) {
-            mc.field_1730 = this.cullBefore;
-            if (mc.field_1761 != null) {
-                mc.field_1761.method_2925();
+            mc.chunkCullingEnabled = this.cullBefore;
+            if (mc.interactionManager != null) {
+                mc.interactionManager.cancelBlockBreaking();
             }
 
             this.releaseChunks(mc);
-            if (mc.field_1724 != null) {
-                mc.field_1724.method_31549().field_7479 = this.flyingBefore;
+            if (mc.player != null) {
+                mc.player.getAbilities().flying = this.flyingBefore;
             }
         }
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.open(mc);
-        class_746 player = mc.field_1724;
+        ClientPlayerEntity player = mc.player;
         if (this.live && player != null) {
             if (this.learn > 0) {
                 this.learn--;
@@ -124,29 +124,29 @@ public final class FreecamModule extends ClientModule {
             }
 
             this.prev = this.pos;
-            if (player.method_31549().field_7477) {
-                player.method_31549().field_7479 = false;
+            if (player.getAbilities().creativeMode) {
+                player.getAbilities().flying = false;
             }
 
-            this.stepCamera(mc.field_1690);
+            this.stepCamera(mc.options);
             this.followChunks(mc);
         }
     }
 
-    private void open(class_310 mc) {
-        class_746 player = mc.field_1724;
-        if (this.waiting && player != null && mc.field_1687 != null) {
-            this.flyingBefore = player.method_31549().field_7479;
-            this.pos = this.prev = new class_243(
-                player.method_23317(), player.method_23318() + player.method_18381(class_4050.field_18076), player.method_23321()
+    private void open(MinecraftClient mc) {
+        ClientPlayerEntity player = mc.player;
+        if (this.waiting && player != null && mc.world != null) {
+            this.flyingBefore = player.getAbilities().flying;
+            this.pos = this.prev = new Vec3d(
+                player.getX(), player.getY() + player.getEyeHeight(EntityPose.STANDING), player.getZ()
             );
-            this.yaw = player.method_36454();
-            this.pitch = player.method_36455();
+            this.yaw = player.getYaw();
+            this.pitch = player.getPitch();
             this.viewPushed = false;
             if (this.showOwnBody.get()) {
-                this.viewBefore = mc.field_1690.method_31044();
-                if (this.viewBefore.method_31034()) {
-                    mc.field_1690.method_31043(class_5498.field_26665);
+                this.viewBefore = mc.options.getPerspective();
+                if (this.viewBefore.isFirstPerson()) {
+                    mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
                     this.viewPushed = true;
                 }
             }
@@ -159,46 +159,46 @@ public final class FreecamModule extends ClientModule {
             this.learn = 40;
             this.focus = null;
             this.radius = -1;
-            this.cullBefore = mc.field_1730;
-            mc.field_1730 = false;
+            this.cullBefore = mc.chunkCullingEnabled;
+            mc.chunkCullingEnabled = false;
             this.followChunks(mc);
             drive(mc);
         }
     }
 
-    private void stepCamera(class_315 options) {
-        double ahead = (options.field_1894.method_1434() ? 1 : 0) - (options.field_1881.method_1434() ? 1 : 0);
-        double side = (options.field_1913.method_1434() ? 1 : 0) - (options.field_1849.method_1434() ? 1 : 0);
-        double rise = (options.field_1903.method_1434() ? 1 : 0) - (options.field_1832.method_1434() ? 1 : 0);
+    private void stepCamera(GameOptions options) {
+        double ahead = (options.forwardKey.isPressed() ? 1 : 0) - (options.backKey.isPressed() ? 1 : 0);
+        double side = (options.leftKey.isPressed() ? 1 : 0) - (options.rightKey.isPressed() ? 1 : 0);
+        double rise = (options.jumpKey.isPressed() ? 1 : 0) - (options.sneakKey.isPressed() ? 1 : 0);
         double step = this.flySpeed() * (this.smoothing.get() ? 0.5 : 1.0);
-        class_243 look = class_243.method_1030(0.0F, this.yaw);
-        class_243 left = new class_243(look.field_1350, 0.0, -look.field_1352);
+        Vec3d look = Vec3d.fromPolar(0.0F, this.yaw);
+        Vec3d left = new Vec3d(look.z, 0.0, -look.x);
         this.pos = this.pos
-            .method_1031(
-                (look.field_1352 * ahead + left.field_1352 * side) * step,
+            .add(
+                (look.x * ahead + left.x * side) * step,
                 rise * step * this.verticalSpeed.get(),
-                (look.field_1350 * ahead + left.field_1350 * side) * step
+                (look.z * ahead + left.z * side) * step
             );
     }
 
     private float flySpeed() {
-        return !this.scrollResets.get() ? this.speed.get() : class_3532.method_15363(this.speed.get() * this.scrolled, this.speed.min(), this.speed.max());
+        return !this.scrollResets.get() ? this.speed.get() : MathHelper.clamp(this.speed.get() * this.scrolled, this.speed.min(), this.speed.max());
     }
 
-    private void absorb(class_746 player, boolean opening) {
-        class_315 options = class_310.method_1551().field_1690;
-        class_10185 keys = player.field_3913.field_54155;
+    private void absorb(ClientPlayerEntity player, boolean opening) {
+        GameOptions options = MinecraftClient.getInstance().options;
+        PlayerInput keys = player.input.playerInput;
         boolean carry = this.keepWalking.get();
         boolean typed = carry && (opening || this.bodyFollowsKeys.get());
         if (typed) {
-            this.setWalk(1, options.field_1894.method_1434() || keys.comp_3159());
-            this.setWalk(2, options.field_1881.method_1434() || keys.comp_3160());
-            this.setWalk(4, options.field_1913.method_1434() || keys.comp_3161());
-            this.setWalk(8, options.field_1849.method_1434() || keys.comp_3162());
-            this.setWalk(16, options.field_1903.method_1434() || keys.comp_3163());
-            this.setWalk(32, options.field_1832.method_1434() || keys.comp_3164() || opening && player.method_5715());
-            this.setWalk(64, options.field_1867.method_1434() || keys.comp_3165());
-        } else if (player.method_5715()) {
+            this.setWalk(1, options.forwardKey.isPressed() || keys.forward());
+            this.setWalk(2, options.backKey.isPressed() || keys.backward());
+            this.setWalk(4, options.leftKey.isPressed() || keys.left());
+            this.setWalk(8, options.rightKey.isPressed() || keys.right());
+            this.setWalk(16, options.jumpKey.isPressed() || keys.jump());
+            this.setWalk(32, options.sneakKey.isPressed() || keys.sneak() || opening && player.isSneaking());
+            this.setWalk(64, options.sprintKey.isPressed() || keys.sprint());
+        } else if (player.isSneaking()) {
             this.walk |= 32;
         }
 
@@ -208,19 +208,19 @@ public final class FreecamModule extends ClientModule {
         }
 
         if (carry) {
-            if (player.field_6250 > 0.02F) {
+            if (player.forwardSpeed > 0.02F) {
                 this.walk |= 1;
             }
 
-            if (player.field_6250 < -0.02F) {
+            if (player.forwardSpeed < -0.02F) {
                 this.walk |= 2;
             }
 
-            if (player.field_6212 > 0.02F) {
+            if (player.sidewaysSpeed > 0.02F) {
                 this.walk |= 4;
             }
 
-            if (player.field_6212 < -0.02F) {
+            if (player.sidewaysSpeed < -0.02F) {
                 this.walk |= 8;
             }
 
@@ -236,14 +236,14 @@ public final class FreecamModule extends ClientModule {
         }
     }
 
-    private void aimFromMotion(class_746 player) {
-        class_243 motion = player.method_18798();
-        double vx = motion.field_1352;
-        double vz = motion.field_1350;
+    private void aimFromMotion(ClientPlayerEntity player) {
+        Vec3d motion = player.getVelocity();
+        double vx = motion.x;
+        double vz = motion.z;
         if (!(vx * vx + vz * vz < 1.0E-8)) {
-            class_243 look = class_243.method_1030(0.0F, player.method_36454());
-            double along = vx * look.field_1352 + vz * look.field_1350;
-            double across = vz * look.field_1352 - vx * look.field_1350;
+            Vec3d look = Vec3d.fromPolar(0.0F, player.getYaw());
+            double along = vx * look.x + vz * look.z;
+            double across = vz * look.x - vx * look.z;
             if (Math.abs(along) >= Math.abs(across)) {
                 if (along > 0.01) {
                     this.walk |= 1;
@@ -258,99 +258,99 @@ public final class FreecamModule extends ClientModule {
         }
     }
 
-    public static void drive(class_310 mc) {
+    public static void drive(MinecraftClient mc) {
         FreecamModule module = active;
-        if (module != null && mc.field_1724 != null) {
+        if (module != null && mc.player != null) {
             module.pushWalk(mc);
         }
     }
 
-    private void pushWalk(class_310 mc) {
-        class_315 options = mc.field_1690;
+    private void pushWalk(MinecraftClient mc) {
+        GameOptions options = mc.options;
         boolean liveKeys = this.bodyFollowsKeys.get();
-        boolean forward = this.on(1) || liveKeys && options.field_1894.method_1434();
-        boolean back = this.on(2) || liveKeys && options.field_1881.method_1434();
-        boolean left = this.on(4) || liveKeys && options.field_1913.method_1434();
-        boolean right = this.on(8) || liveKeys && options.field_1849.method_1434();
+        boolean forward = this.on(1) || liveKeys && options.forwardKey.isPressed();
+        boolean back = this.on(2) || liveKeys && options.backKey.isPressed();
+        boolean left = this.on(4) || liveKeys && options.leftKey.isPressed();
+        boolean right = this.on(8) || liveKeys && options.rightKey.isPressed();
         boolean jump = this.on(16);
-        boolean sneak = this.on(32) || liveKeys && options.field_1832.method_1434();
-        boolean sprint = this.on(64) || liveKeys && options.field_1867.method_1434();
+        boolean sneak = this.on(32) || liveKeys && options.sneakKey.isPressed();
+        boolean sprint = this.on(64) || liveKeys && options.sprintKey.isPressed();
         if (liveKeys) {
-            if (options.field_1881.method_1434()) {
+            if (options.backKey.isPressed()) {
                 this.walk &= -2;
             }
 
-            if (options.field_1894.method_1434()) {
+            if (options.forwardKey.isPressed()) {
                 this.walk &= -3;
             }
 
-            if (options.field_1849.method_1434()) {
+            if (options.rightKey.isPressed()) {
                 this.walk &= -5;
             }
 
-            if (options.field_1913.method_1434()) {
+            if (options.leftKey.isPressed()) {
                 this.walk &= -9;
             }
         }
 
-        class_746 player = mc.field_1724;
-        player.field_3913.field_54155 = new class_10185(forward, back, left, right, jump, sneak, sprint);
+        ClientPlayerEntity player = mc.player;
+        player.input.playerInput = new PlayerInput(forward, back, left, right, jump, sneak, sprint);
         float sideways = (left ? 1.0F : 0.0F) - (right ? 1.0F : 0.0F);
         float ahead = (forward ? 1.0F : 0.0F) - (back ? 1.0F : 0.0F);
-        ((AccessorMovementClientInput)player.field_3913).anubis$setMoveVector(new class_241(sideways, ahead).method_35581());
-        player.method_5660(sneak);
+        ((AccessorMovementClientInput)player.input).anubis$setMoveVector(new Vec2f(sideways, ahead).normalize());
+        player.setSneaking(sneak);
     }
 
     private boolean on(int bit) {
         return (this.walk & bit) != 0;
     }
 
-    private void followChunks(class_310 mc) {
-        if (this.live && mc.field_1687 != null && mc.field_1724 != null) {
-            class_631 cache = mc.field_1687.method_2935();
-            class_1923 camera = new class_1923(class_3532.method_15357(this.pos.field_1352) >> 4, class_3532.method_15357(this.pos.field_1350) >> 4);
-            class_1923 feet = mc.field_1724.method_31476();
-            int span = Math.max(Math.abs(camera.field_9181 - feet.field_9181), Math.abs(camera.field_9180 - feet.field_9180));
-            int preference = class_3532.method_15340(this.chunkDistance.getInt(), 2, 32);
-            class_1923 next = span > preference
-                ? new class_1923(feet.field_9181 + (camera.field_9181 - feet.field_9181) / 2, feet.field_9180 + (camera.field_9180 - feet.field_9180) / 2)
+    private void followChunks(MinecraftClient mc) {
+        if (this.live && mc.world != null && mc.player != null) {
+            ClientChunkManager cache = mc.world.getChunkManager();
+            ChunkPos camera = new ChunkPos(MathHelper.floor(this.pos.x) >> 4, MathHelper.floor(this.pos.z) >> 4);
+            ChunkPos feet = mc.player.getChunkPos();
+            int span = Math.max(Math.abs(camera.x - feet.x), Math.abs(camera.z - feet.z));
+            int preference = MathHelper.clamp(this.chunkDistance.getInt(), 2, 32);
+            ChunkPos next = span > preference
+                ? new ChunkPos(feet.x + (camera.x - feet.x) / 2, feet.z + (camera.z - feet.z) / 2)
                 : camera;
-            int needed = class_3532.method_15340(Math.max(preference, span / 2 + 3), 2, 32);
+            int needed = MathHelper.clamp(Math.max(preference, span / 2 + 3), 2, 32);
             if (needed != this.radius) {
-                cache.method_20180(needed);
+                cache.updateLoadDistance(needed);
                 this.radius = needed;
             }
 
-            if (this.focus == null || next.field_9181 != this.focus.field_9181 || next.field_9180 != this.focus.field_9180) {
-                cache.method_20317(next.field_9181, next.field_9180);
+            if (this.focus == null || next.x != this.focus.x || next.z != this.focus.z) {
+                cache.setChunkMapCenter(next.x, next.z);
                 this.focus = next;
-                if (mc.field_1769 != null) {
-                    mc.field_1769.method_3292();
+                if (mc.worldRenderer != null) {
+                    mc.worldRenderer.scheduleTerrainUpdate();
                 }
             }
         }
     }
 
-    private void releaseChunks(class_310 mc) {
+    private void releaseChunks(MinecraftClient mc) {
         this.focus = null;
         this.radius = -1;
-        if (mc.field_1687 != null) {
-            class_631 cache = mc.field_1687.method_2935();
-            if (mc.field_1724 != null) {
-                class_1923 feet = mc.field_1724.method_31476();
-                cache.method_20317(feet.field_9181, feet.field_9180);
+        if (mc.world != null) {
+            ClientChunkManager cache = mc.world.getChunkManager();
+            if (mc.player != null) {
+                ChunkPos feet = mc.player.getChunkPos();
+                cache.setChunkMapCenter(feet.x, feet.z);
             }
 
-            cache.method_20180(mc.field_1690.method_38521());
-            if (mc.field_1769 != null) {
-                mc.field_1769.method_3292();
+            cache.updateLoadDistance(mc.options.getClampedViewDistance());
+            if (mc.worldRenderer != null) {
+                mc.worldRenderer.scheduleTerrainUpdate();
             }
         }
     }
 
-    public boolean drawsSelf(class_1297 entity, class_1657 viewer) {
-        class_310 mc = class_310.method_1551();
-        return this.showOwnBody.get() && mc.field_1724 != null && entity == mc.field_1724 && viewer == mc.field_1724;
+    public boolean drawsSelf(Entity entity, PlayerEntity viewer) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return this.showOwnBody.get() && mc.player != null && entity == mc.player && viewer == mc.player;
     }
 
     public boolean keepHands() {
@@ -367,7 +367,7 @@ public final class FreecamModule extends ClientModule {
             float factor = amount > 0.0 ? 1.2F : 0.8333333F;
             NumberSetting speed = module.speed;
             if (module.scrollResets.get()) {
-                module.scrolled = class_3532.method_15363(module.scrolled * factor, speed.min() / speed.get(), speed.max() / speed.get());
+                module.scrolled = MathHelper.clamp(module.scrolled * factor, speed.min() / speed.get(), speed.max() / speed.get());
             } else {
                 speed.set(speed.get() * factor);
             }
@@ -380,19 +380,19 @@ public final class FreecamModule extends ClientModule {
 
     public void turn(double yRot, double xRot) {
         this.yaw += (float)yRot * 0.15F;
-        this.pitch = class_3532.method_15363(this.pitch + (float)xRot * 0.15F, -90.0F, 90.0F);
+        this.pitch = MathHelper.clamp(this.pitch + (float)xRot * 0.15F, -90.0F, 90.0F);
     }
 
     public double getX(float tickDelta) {
-        return class_3532.method_16436(tickDelta, this.prev.field_1352, this.pos.field_1352);
+        return MathHelper.lerp(tickDelta, this.prev.x, this.pos.x);
     }
 
     public double getY(float tickDelta) {
-        return class_3532.method_16436(tickDelta, this.prev.field_1351, this.pos.field_1351);
+        return MathHelper.lerp(tickDelta, this.prev.y, this.pos.y);
     }
 
     public double getZ(float tickDelta) {
-        return class_3532.method_16436(tickDelta, this.prev.field_1350, this.pos.field_1350);
+        return MathHelper.lerp(tickDelta, this.prev.z, this.pos.z);
     }
 
     public float getYaw() {

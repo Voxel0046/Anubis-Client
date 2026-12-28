@@ -83,7 +83,7 @@ public final class ColorSetting extends Setting {
                 float alpha = array.size() > 3 ? array.get(3).getAsFloat() : 1.0F;
                 return new JsonPrimitive(hex(pack(array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat(), alpha)));
             }
-        } catch (RuntimeException var4) {
+        } catch (RuntimeException ignored) {
         }
 
         return element;
@@ -135,7 +135,7 @@ public final class ColorSetting extends Setting {
                         this.setFromArgb(primitive.getAsInt());
                     }
                 }
-            } catch (RuntimeException var4) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

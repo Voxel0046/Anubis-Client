@@ -38,6 +38,6 @@ public final class EspStyle {
 
     @Environment(EnvType.CLIENT)
     public interface Registrar {
-        <S extends Setting> S add(String var1, S var2);
+        <S extends Setting> S add(String str, S s);
     }
 }

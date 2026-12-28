@@ -6,7 +6,7 @@ import net.fabricmc.api.Environment;
 @FunctionalInterface
 @Environment(EnvType.CLIENT)
 public interface Paint2D {
-    int argb(float var1, float var2);
+    int argb(float f2, float f3);
 
     static Paint2D solid(int argb) {
         return (x, y) -> argb;

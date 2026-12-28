@@ -14,13 +14,13 @@ import net.anubis.client.util.pvp.RotationUtils;
 import net.anubis.client.util.pvp.TargetingUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_156;
-import net.minecraft.class_1657;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class AimAssistModule extends ClientModule {
@@ -34,7 +34,7 @@ public final class AimAssistModule extends ClientModule {
     private final NumberSetting speed = this.addSetting("speed", new NumberSetting("Speed", 60.0F, 10.0F, 180.0F).step(5.0F));
     private final BooleanSetting weaponsOnly = this.addSetting("weapons-only", new BooleanSetting("Weapons Only", true));
     private final BooleanSetting vertical = this.addSetting("vertical", new BooleanSetting("Vertical", true));
-    private class_1657 target;
+    private PlayerEntity target;
     private double pace;
     private double pendingYaw;
     private double pendingPitch;
@@ -65,20 +65,20 @@ public final class AimAssistModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         if (MeleeAttacks.canAct(mc)
-            && !player.method_6115()
-            && !mc.field_1690.field_1904.method_1434()
-            && (!this.weaponsOnly.get() || MeleeAttacks.isMeleeWeapon(player.method_6047()))) {
+            && !player.isUsingItem()
+            && !mc.options.useKey.isPressed()
+            && (!this.weaponsOnly.get() || MeleeAttacks.isMeleeWeapon(player.getMainHandStack()))) {
             this.follow(this.choose(mc, player));
         } else {
             this.follow(null);
         }
     }
 
-    public double[] nudge(class_746 player, double userYaw, double userPitch, double seconds) {
-        long now = class_156.method_658();
+    public double[] nudge(ClientPlayerEntity player, double userYaw, double userPitch, double seconds) {
+        long now = Util.getMeasuringTimeMs();
         if (userYaw != 0.0 || userPitch != 0.0) {
             this.movedAt = now;
         }
@@ -91,7 +91,7 @@ public final class AimAssistModule extends ClientModule {
             this.userPitchSign = Math.signum(userPitch);
         }
 
-        Rotation want = this.target != null && now - this.movedAt <= 150L ? this.aim(player, player.method_33571(), core(this.target)) : null;
+        Rotation want = this.target != null && now - this.movedAt <= 150L ? this.aim(player, player.getEyePos(), core(this.target)) : null;
         if (want == null) {
             this.pendingYaw = 0.0;
             this.pendingPitch = 0.0;
@@ -100,8 +100,8 @@ public final class AimAssistModule extends ClientModule {
             return STILL;
         } else {
             double dt = Math.min(seconds, 0.05);
-            float yawError = class_3532.method_15393(want.yaw() - player.method_36454());
-            float pitchError = this.vertical.get() ? want.pitch() - player.method_36455() : 0.0F;
+            float yawError = MathHelper.wrapDegrees(want.yaw() - player.getYaw());
+            float pitchError = this.vertical.get() ? want.pitch() - player.getPitch() : 0.0F;
             if (this.userYawSign * yawError < 0.0) {
                 yawError = 0.0F;
             }
@@ -112,10 +112,10 @@ public final class AimAssistModule extends ClientModule {
 
             double cap = this.speed.get() * this.pace * dt;
             double ease = 1.0 - Math.exp(-12.0 * dt);
-            double k = RotationUtils.mouseScale(class_310.method_1551(), player);
+            double k = RotationUtils.mouseScale(MinecraftClient.getInstance(), player);
             double degreesPerCount = (float)k * 0.15F;
-            this.pendingYaw = this.pendingYaw + class_3532.method_15350(yawError * ease, -cap, cap) / degreesPerCount;
-            this.pendingPitch = this.pendingPitch + class_3532.method_15350(pitchError * ease * 0.6, -cap, cap) / degreesPerCount;
+            this.pendingYaw = this.pendingYaw + MathHelper.clamp(yawError * ease, -cap, cap) / degreesPerCount;
+            this.pendingPitch = this.pendingPitch + MathHelper.clamp(pitchError * ease * 0.6, -cap, cap) / degreesPerCount;
             long yawCounts = (long)this.pendingYaw;
             long pitchCounts = (long)this.pendingPitch;
             this.pendingYaw -= yawCounts;
@@ -124,7 +124,7 @@ public final class AimAssistModule extends ClientModule {
         }
     }
 
-    private void follow(class_1657 next) {
+    private void follow(PlayerEntity next) {
         if (next != this.target) {
             this.target = next;
             this.pace = ThreadLocalRandom.current().nextDouble(0.85, 1.15);
@@ -133,20 +133,20 @@ public final class AimAssistModule extends ClientModule {
         }
     }
 
-    private class_1657 choose(class_310 mc, class_746 player) {
-        class_243 eye = player.method_33571();
+    private PlayerEntity choose(MinecraftClient mc, ClientPlayerEntity player) {
+        Vec3d eye = player.getEyePos();
         double halfFov = this.fov.get() / 2.0;
-        if (CombatTarget.lastHit(1500L) instanceof class_1657 hit && this.offAngle(player, eye, hit, this.range.get()) <= halfFov) {
+        if (CombatTarget.lastHit(1500L) instanceof PlayerEntity hit && this.offAngle(player, eye, hit, this.range.get()) <= halfFov) {
             return hit;
         } else if (this.target != null
-            && this.target.method_73183() == player.method_73183()
+            && this.target.getEntityWorld() == player.getEntityWorld()
             && this.offAngle(player, eye, this.target, this.range.get() + 0.5) <= halfFov * 1.3) {
             return this.target;
         } else {
-            class_1657 best = null;
+            PlayerEntity best = null;
             double bestAngle = halfFov;
 
-            for (class_1657 candidate : mc.field_1687.method_18456()) {
+            for (PlayerEntity candidate : mc.world.getPlayers()) {
                 double angle = this.offAngle(player, eye, candidate, this.range.get());
                 if (!(angle > bestAngle)) {
                     best = candidate;
@@ -158,13 +158,13 @@ public final class AimAssistModule extends ClientModule {
         }
     }
 
-    private double offAngle(class_746 player, class_243 eye, class_1657 candidate, double reach) {
-        if (MeleeAttacks.isEnemy(player, candidate) && !candidate.method_5767()) {
-            if (eye.method_1022(TargetingUtils.closestPoint(eye, candidate.method_5829())) > reach) {
+    private double offAngle(ClientPlayerEntity player, Vec3d eye, PlayerEntity candidate, double reach) {
+        if (MeleeAttacks.isEnemy(player, candidate) && !candidate.isInvisible()) {
+            if (eye.distanceTo(TargetingUtils.closestPoint(eye, candidate.getBoundingBox())) > reach) {
                 return Double.MAX_VALUE;
             } else {
-                class_238 core = core(candidate);
-                if (!MeleeAttacks.lineIsClear(player, eye, core.method_1005())) {
+                Box core = core(candidate);
+                if (!MeleeAttacks.lineIsClear(player, eye, core.getCenter())) {
                     return Double.MAX_VALUE;
                 } else {
                     Rotation want = this.aim(player, eye, core);
@@ -176,18 +176,18 @@ public final class AimAssistModule extends ClientModule {
         }
     }
 
-    private Rotation aim(class_746 player, class_243 eye, class_238 core) {
-        class_243 view = player.method_5828(1.0F);
-        if (core.method_992(eye, eye.method_1019(view.method_1021(this.range.get() + 1.0))).isPresent()) {
+    private Rotation aim(ClientPlayerEntity player, Vec3d eye, Box core) {
+        Vec3d view = player.getRotationVec(1.0F);
+        if (core.raycast(eye, eye.add(view.multiply(this.range.get() + 1.0))).isPresent()) {
             return null;
         } else {
-            class_243 near = TargetingUtils.closestPoint(eye.method_1019(view.method_1021(eye.method_1022(core.method_1005()))), core);
+            Vec3d near = TargetingUtils.closestPoint(eye.add(view.multiply(eye.distanceTo(core.getCenter()))), core);
             return RotationUtils.fromTo(eye, near);
         }
     }
 
-    private static class_238 core(class_1657 player) {
-        class_238 box = player.method_5829();
-        return box.method_35580(box.method_17939() * 0.25, box.method_17940() * 0.1, box.method_17939() * 0.25);
+    private static Box core(PlayerEntity player) {
+        Box box = player.getBoundingBox();
+        return box.contract(box.getLengthX() * 0.25, box.getLengthY() * 0.1, box.getLengthX() * 0.25);
     }
 }

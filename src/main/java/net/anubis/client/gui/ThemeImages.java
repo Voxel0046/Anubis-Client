@@ -283,8 +283,8 @@ public final class ThemeImages {
                     this.lastScan = 0L;
                     return name;
                 }
-            } catch (RuntimeException | IOException var4) {
-                LOGGER.warn("[Anubis] Failed to import header image {}", source, var4);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to import header image {}", source, e);
                 return null;
             }
         } else {
@@ -296,8 +296,8 @@ public final class ThemeImages {
         if (fileName != null && this.files.contains(fileName)) {
             try {
                 Files.deleteIfExists(ThemeStore.backgroundsDir().resolve(fileName));
-            } catch (RuntimeException | IOException var8) {
-                LOGGER.warn("[Anubis] Failed to delete header image {}", fileName, var8);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to delete header image {}", fileName, e);
                 return false;
             }
 
@@ -354,23 +354,23 @@ public final class ThemeImages {
                         if (result != null) {
                             this.pendingImport = Path.of(result);
                         }
-                    } catch (Throwable var10) {
+                    } catch (Throwable e) {
                         if (stack != null) {
                             try {
                                 stack.close();
-                            } catch (Throwable var9) {
-                                var10.addSuppressed(var9);
+                            } catch (Throwable suppressed) {
+                                e.addSuppressed(suppressed);
                             }
                         }
 
-                        throw var10;
+                        throw e;
                     }
 
                     if (stack != null) {
                         stack.close();
                     }
-                } catch (Throwable var11) {
-                    LOGGER.warn("[Anubis] File dialog failed", var11);
+                } catch (Throwable e) {
+                    LOGGER.warn("[Anubis] File dialog failed", e);
                 } finally {
                     this.dialogOpen = false;
                 }
@@ -463,17 +463,17 @@ public final class ThemeImages {
             return List.of();
         } else {
             try {
-                List var2;
+                List list2;
                 try (Stream<Path> stream = Files.list(dir)) {
-                    var2 = stream.filter(x$0 -> Files.isRegularFile(x$0))
+                    list2 = stream.filter(x$0 -> Files.isRegularFile(x$0))
                         .filter(ThemeImages::isImage)
                         .map(path -> path.getFileName().toString())
                         .sorted(String.CASE_INSENSITIVE_ORDER)
                         .toList();
                 }
 
-                return var2;
-            } catch (IOException var6) {
+                return list2;
+            } catch (IOException ignored) {
                 return List.of();
             }
         }
@@ -499,8 +499,8 @@ public final class ThemeImages {
         } else {
             try {
                 return decode(Files.readAllBytes(path), path.getFileName().toString(), false, maxSide);
-            } catch (RuntimeException | IOException var3) {
-                LOGGER.warn("[Anubis] Failed to load {}", path.getFileName(), var3);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to load {}", path.getFileName(), e);
                 return null;
             }
         }
@@ -514,89 +514,38 @@ public final class ThemeImages {
         ByteBuffer file = null;
         ByteBuffer pixels = null;
 
-        try {
-            MemoryStack stack = MemoryStack.stackPush();
-
-            Object var29;
-            label300: {
-                ThemeImages.Texture var31;
-                label301: {
-                    ThemeImages.Texture var14;
-                    label302: {
-                        Object size;
-                        try {
-                            file = MemoryUtil.memAlloc(bytes.length);
-                            file.put(bytes).flip();
-                            IntBuffer w = stack.mallocInt(1);
-                            IntBuffer h = stack.mallocInt(1);
-                            IntBuffer channels = stack.mallocInt(1);
-                            pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
-                            if (pixels == null) {
-                                LOGGER.warn("[Anubis] Can't decode {}: {}", name, STBImage.stbi_failure_reason());
-                                var29 = null;
-                                break label300;
-                            }
-
-                            int width = w.get(0);
-                            int height = h.get(0);
-                            if (width <= 8192 && height <= 8192) {
-                                int[] sizex = ImageDownsampler.dimensions(width, height, maxSide);
-                                if (sizex[0] == width && sizex[1] == height) {
-                                    var31 = fromPixels(pixels, width, height, pixelated);
-                                    break label301;
-                                }
-
-                                ByteBuffer reduced = MemoryUtil.memAlloc(sizex[0] * sizex[1] * 4);
-
-                                try {
-                                    ImageDownsampler.rgba(pixels, width, height, reduced, sizex[0], sizex[1]);
-                                    var14 = fromPixels(reduced, sizex[0], sizex[1], pixelated);
-                                    break label302;
-                                } finally {
-                                    MemoryUtil.memFree(reduced);
-                                }
-                            }
-
-                            LOGGER.warn("[Anubis] {} is larger than {}px", name, 8192);
-                            size = null;
-                        } catch (Throwable var27) {
-                            if (stack != null) {
-                                try {
-                                    stack.close();
-                                } catch (Throwable var25) {
-                                    var27.addSuppressed(var25);
-                                }
-                            }
-
-                            throw var27;
-                        }
-
-                        if (stack != null) {
-                            stack.close();
-                        }
-
-                        return (ThemeImages.Texture)size;
-                    }
-
-                    if (stack != null) {
-                        stack.close();
-                    }
-
-                    return var14;
-                }
-
-                if (stack != null) {
-                    stack.close();
-                }
-
-                return var31;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            file = MemoryUtil.memAlloc(bytes.length);
+            file.put(bytes).flip();
+            IntBuffer w = stack.mallocInt(1);
+            IntBuffer h = stack.mallocInt(1);
+            IntBuffer channels = stack.mallocInt(1);
+            pixels = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
+            if (pixels == null) {
+                LOGGER.warn("[Anubis] Can't decode {}: {}", name, STBImage.stbi_failure_reason());
+                return null;
             }
 
-            if (stack != null) {
-                stack.close();
+            int width = w.get(0);
+            int height = h.get(0);
+            if (width <= 8192 && height <= 8192) {
+                int[] size = ImageDownsampler.dimensions(width, height, maxSide);
+                if (size[0] == width && size[1] == height) {
+                    return fromPixels(pixels, width, height, pixelated);
+                }
+
+                ByteBuffer reduced = MemoryUtil.memAlloc(size[0] * size[1] * 4);
+
+                try {
+                    ImageDownsampler.rgba(pixels, width, height, reduced, size[0], size[1]);
+                    return fromPixels(reduced, size[0], size[1], pixelated);
+                } finally {
+                    MemoryUtil.memFree(reduced);
+                }
             }
 
-            return (ThemeImages.Texture)var29;
+            LOGGER.warn("[Anubis] {} is larger than {}px", name, 8192);
+            return null;
         } finally {
             if (pixels != null) {
                 STBImage.stbi_image_free(pixels);
@@ -620,7 +569,7 @@ public final class ThemeImages {
         int prevSkipPixels = GL11.glGetInteger(3316);
         int prevSkipRows = GL11.glGetInteger(3315);
 
-        int var11;
+        int val;
         try {
             GL15.glBindBuffer(35052, 0);
             GL11.glPixelStorei(3317, 4);
@@ -638,7 +587,7 @@ public final class ThemeImages {
                 GL30.glGenerateMipmap(3553);
             }
 
-            var11 = id;
+            val = id;
         } finally {
             GL11.glBindTexture(3553, prevTexture);
             GL15.glBindBuffer(35052, prevUnpackBuffer);
@@ -648,7 +597,7 @@ public final class ThemeImages {
             GL11.glPixelStorei(3315, prevSkipRows);
         }
 
-        return var11;
+        return val;
     }
 
     @Environment(EnvType.CLIENT)

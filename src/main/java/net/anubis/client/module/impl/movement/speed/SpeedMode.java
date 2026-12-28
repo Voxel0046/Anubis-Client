@@ -3,10 +3,10 @@ package net.anubis.client.module.impl.movement.speed;
 import net.anubis.client.module.impl.movement.SpeedModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1293;
-import net.minecraft.class_1294;
-import net.minecraft.class_243;
-import net.minecraft.class_746;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public abstract class SpeedMode {
@@ -21,10 +21,10 @@ public abstract class SpeedMode {
         this.reset();
     }
 
-    public void onTick(class_746 player) {
+    public void onTick(ClientPlayerEntity player) {
     }
 
-    public class_243 onMove(class_746 player, class_243 movement) {
+    public Vec3d onMove(ClientPlayerEntity player, Vec3d movement) {
         return movement;
     }
 
@@ -38,16 +38,16 @@ public abstract class SpeedMode {
     public void onDeactivate() {
     }
 
-    protected double getDefaultSpeed(class_746 player) {
+    protected double getDefaultSpeed(ClientPlayerEntity player) {
         double defaultSpeed = 0.2873;
-        class_1293 speedEffect = player.method_6112(class_1294.field_5904);
+        StatusEffectInstance speedEffect = player.getStatusEffect(StatusEffects.SPEED);
         if (speedEffect != null) {
-            defaultSpeed *= 1.0 + 0.2 * (speedEffect.method_5578() + 1);
+            defaultSpeed *= 1.0 + 0.2 * (speedEffect.getAmplifier() + 1);
         }
 
-        class_1293 slowness = player.method_6112(class_1294.field_5909);
+        StatusEffectInstance slowness = player.getStatusEffect(StatusEffects.SLOWNESS);
         if (slowness != null) {
-            defaultSpeed /= 1.0 + 0.2 * (slowness.method_5578() + 1);
+            defaultSpeed /= 1.0 + 0.2 * (slowness.getAmplifier() + 1);
         }
 
         return defaultSpeed;
@@ -59,10 +59,10 @@ public abstract class SpeedMode {
         this.speed = 0.2873;
     }
 
-    protected double getHop(class_746 player, double height) {
-        class_1293 jumpBoost = player.method_6112(class_1294.field_5913);
+    protected double getHop(ClientPlayerEntity player, double height) {
+        StatusEffectInstance jumpBoost = player.getStatusEffect(StatusEffects.JUMP_BOOST);
         if (jumpBoost != null) {
-            height += (jumpBoost.method_5578() + 1) * 0.1F;
+            height += (jumpBoost.getAmplifier() + 1) * 0.1F;
         }
 
         return height;

@@ -1,6 +1,6 @@
 package net.anubis.client.module.impl.combat;
 
-import com.example.client.mixin.AccessorAbstractContainerScreen;
+import net.anubis.client.mixin.AccessorAbstractContainerScreen;
 import net.anubis.client.event.EventHandler;
 import net.anubis.client.event.impl.TickEvent;
 import net.anubis.client.module.ClientModule;
@@ -9,13 +9,13 @@ import net.anubis.client.module.setting.BooleanSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1703;
-import net.minecraft.class_1713;
-import net.minecraft.class_1735;
-import net.minecraft.class_1802;
-import net.minecraft.class_310;
-import net.minecraft.class_465;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.item.Items;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
+import net.minecraft.screen.slot.SlotActionType;
 
 @Environment(EnvType.CLIENT)
 public final class HoverTotemModule extends ClientModule {
@@ -29,16 +29,16 @@ public final class HoverTotemModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.field_1761 != null && !player.method_56992()) {
-            if (mc.field_1755 instanceof class_465<?> screen && AutoInvTotemModule.clickSafe(player) && !AutoInvTotemModule.busy()) {
-                class_1703 menu = screen.method_17577();
-                class_1735 hovered = ((AccessorAbstractContainerScreen)screen).anubis$getHoveredSlot();
-                if (hovered != null && menu.method_34255().method_7960() && hovered.method_7677().method_31574(class_1802.field_8288)) {
-                    if (hovered.field_7871 != player.method_31548() || hovered.method_34266() != 40) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.interactionManager != null && !player.isInCreativeMode()) {
+            if (mc.currentScreen instanceof HandledScreen<?> screen && AutoInvTotemModule.clickSafe(player) && !AutoInvTotemModule.busy()) {
+                ScreenHandler menu = screen.getScreenHandler();
+                Slot hovered = ((AccessorAbstractContainerScreen)screen).anubis$getHoveredSlot();
+                if (hovered != null && menu.getCursorStack().isEmpty() && hovered.getStack().isOf(Items.TOTEM_OF_UNDYING)) {
+                    if (hovered.inventory != player.getInventory() || hovered.getIndex() != 40) {
                         int swapButton;
-                        if (!player.method_6079().method_31574(class_1802.field_8288)) {
+                        if (!player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) {
                             swapButton = 40;
                         } else {
                             if (!this.hotbarRefill.get()) {
@@ -46,12 +46,12 @@ public final class HoverTotemModule extends ClientModule {
                             }
 
                             swapButton = this.hotbarSlot.getInt() - 1;
-                            if (player.method_31548().method_5438(swapButton).method_31574(class_1802.field_8288)) {
+                            if (player.getInventory().getStack(swapButton).isOf(Items.TOTEM_OF_UNDYING)) {
                                 return;
                             }
                         }
 
-                        mc.field_1761.method_2906(menu.field_7763, hovered.field_7874, swapButton, class_1713.field_7791, player);
+                        mc.interactionManager.clickSlot(menu.syncId, hovered.id, swapButton, SlotActionType.SWAP, player);
                     }
                 }
             }

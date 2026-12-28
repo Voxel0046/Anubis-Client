@@ -23,9 +23,9 @@ public enum ProxyType {
         if (text == null) {
             return null;
         } else {
-            String var1 = text.trim().toLowerCase(Locale.ROOT);
+            String str = text.trim().toLowerCase(Locale.ROOT);
 
-            return switch (var1) {
+            return switch (str) {
                 case "socks4", "socks4a" -> SOCKS4;
                 case "socks5", "socks5h", "socks" -> SOCKS5;
                 default -> null;

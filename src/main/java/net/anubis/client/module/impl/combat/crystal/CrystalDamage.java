@@ -4,60 +4,60 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10707;
-import net.minecraft.class_1280;
-import net.minecraft.class_1282;
-import net.minecraft.class_1293;
-import net.minecraft.class_1294;
-import net.minecraft.class_1304;
-import net.minecraft.class_1309;
-import net.minecraft.class_1657;
-import net.minecraft.class_1799;
-import net.minecraft.class_1887;
-import net.minecraft.class_1890;
-import net.minecraft.class_1893;
-import net.minecraft.class_1937;
-import net.minecraft.class_2338;
-import net.minecraft.class_2378;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_3532;
-import net.minecraft.class_3726;
-import net.minecraft.class_3959;
-import net.minecraft.class_3965;
-import net.minecraft.class_5134;
-import net.minecraft.class_5321;
-import net.minecraft.class_7924;
-import net.minecraft.class_9334;
-import net.minecraft.class_2338.class_2339;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BlocksAttacksComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.DamageUtil;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos.Mutable;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.world.World;
 
 @Environment(EnvType.CLIENT)
 public final class CrystalDamage {
     private static final double REACH = 12.0;
     private static final float SELF_SCALE = 1.15F;
     private static final float SELF_MARGIN = 2.0F;
-    private static final class_1304[] ARMOR = new class_1304[]{class_1304.field_6169, class_1304.field_6174, class_1304.field_6172, class_1304.field_6166};
+    private static final EquipmentSlot[] ARMOR = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private CrystalDamage() {
     }
 
-    public static float estimate(class_243 center, class_1309 entity) {
-        return new CrystalDamage.Victim(entity, class_243.field_1353).damage(center);
+    public static float estimate(Vec3d center, LivingEntity entity) {
+        return new CrystalDamage.Victim(entity, Vec3d.ZERO).damage(center);
     }
 
-    public static float estimate(class_243 center, class_1309 entity, float power, class_2338 ignored) {
-        return new CrystalDamage.Victim(entity, class_243.field_1353).damage(center, power, ignored);
+    public static float estimate(Vec3d center, LivingEntity entity, float power, BlockPos ignored) {
+        return new CrystalDamage.Victim(entity, Vec3d.ZERO).damage(center, power, ignored);
     }
 
-    public static float health(class_1309 entity) {
-        return entity.method_6032() + entity.method_6067();
+    public static float health(LivingEntity entity) {
+        return entity.getHealth() + entity.getAbsorptionAmount();
     }
 
-    public static boolean endangers(class_1657 self, float damage) {
-        return !self.method_68878() && damage * 1.15F + 2.0F >= health(self);
+    public static boolean endangers(PlayerEntity self, float damage) {
+        return !self.isCreative() && damage * 1.15F + 2.0F >= health(self);
     }
 
     private static float falloff(double exposure) {
@@ -68,70 +68,70 @@ public final class CrystalDamage {
         return (float)((exposure * exposure + exposure) / 2.0 * 7.0 * diameter + 1.0);
     }
 
-    private static float protection(class_1309 entity) {
-        class_2378<class_1887> enchantments = entity.method_56673().method_30530(class_7924.field_41265);
+    private static float protection(LivingEntity entity) {
+        Registry<Enchantment> enchantments = entity.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
         int total = 0;
 
-        for (class_1304 slot : ARMOR) {
-            class_1799 stack = entity.method_6118(slot);
-            if (!stack.method_7960()) {
-                total += level(enchantments, class_1893.field_9111, stack) + 2 * level(enchantments, class_1893.field_9107, stack);
+        for (EquipmentSlot slot : ARMOR) {
+            ItemStack stack = entity.getEquippedStack(slot);
+            if (!stack.isEmpty()) {
+                total += level(enchantments, Enchantments.PROTECTION, stack) + 2 * level(enchantments, Enchantments.BLAST_PROTECTION, stack);
             }
         }
 
         return total;
     }
 
-    private static int level(class_2378<class_1887> enchantments, class_5321<class_1887> key, class_1799 stack) {
-        return enchantments.method_46746(key).map(holder -> class_1890.method_8225(holder, stack)).orElse(0);
+    private static int level(Registry<Enchantment> enchantments, RegistryKey<Enchantment> key, ItemStack stack) {
+        return enchantments.getOptional(key).map(holder -> EnchantmentHelper.getLevel(holder, stack)).orElse(0);
     }
 
     @Environment(EnvType.CLIENT)
-    private record Blast(class_243 center, class_2338 ignored) {
+    private record Blast(Vec3d center, BlockPos ignored) {
     }
 
     @Environment(EnvType.CLIENT)
     public static final class Victim {
-        private final class_1309 entity;
-        private final class_243 position;
-        private final class_238 box;
-        private final class_1282 source;
+        private final LivingEntity entity;
+        private final Vec3d position;
+        private final Box box;
+        private final DamageSource source;
         private final float armor;
         private final float toughness;
         private final float protection;
         private final float resistance;
-        private final class_10707 shield;
-        private final Map<class_243, Float> exposures = new HashMap<>();
+        private final BlocksAttacksComponent shield;
+        private final Map<Vec3d, Float> exposures = new HashMap<>();
         private final Map<CrystalDamage.Blast, Float> blastExposures = new HashMap<>();
 
-        public Victim(class_1309 entity, class_243 offset) {
+        public Victim(LivingEntity entity, Vec3d offset) {
             this.entity = entity;
-            this.position = entity.method_73189().method_1019(offset);
-            this.box = entity.method_5829().method_997(offset);
-            this.source = entity.method_48923().method_48819(null, null);
-            this.armor = entity.method_6096();
-            this.toughness = (float)entity.method_45325(class_5134.field_23725);
+            this.position = entity.getEntityPos().add(offset);
+            this.box = entity.getBoundingBox().offset(offset);
+            this.source = entity.getDamageSources().explosion(null, null);
+            this.armor = entity.getArmor();
+            this.toughness = (float)entity.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
             this.protection = CrystalDamage.protection(entity);
-            class_1293 effect = entity.method_6112(class_1294.field_5907);
-            this.resistance = effect == null ? 1.0F : Math.max(25 - (effect.method_5578() + 1) * 5, 0) / 25.0F;
-            class_1799 blocking = entity.method_62821();
-            this.shield = blocking == null ? null : (class_10707)blocking.method_58694(class_9334.field_56396);
+            StatusEffectInstance effect = entity.getStatusEffect(StatusEffects.RESISTANCE);
+            this.resistance = effect == null ? 1.0F : Math.max(25 - (effect.getAmplifier() + 1) * 5, 0) / 25.0F;
+            ItemStack blocking = entity.getBlockingItem();
+            this.shield = blocking == null ? null : (BlocksAttacksComponent)blocking.get(DataComponentTypes.BLOCKS_ATTACKS);
         }
 
-        public class_1309 entity() {
+        public LivingEntity entity() {
             return this.entity;
         }
 
-        public float damage(class_243 center) {
+        public float damage(Vec3d center) {
             return this.damage(center, false);
         }
 
-        public float damage(class_243 center, boolean baseToCome) {
+        public float damage(Vec3d center, boolean baseToCome) {
             return this.reduce(this.raw(center, baseToCome));
         }
 
-        public float raw(class_243 center, boolean baseToCome) {
-            double distance = Math.sqrt(this.position.method_1025(center)) / 12.0;
+        public float raw(Vec3d center, boolean baseToCome) {
+            double distance = Math.sqrt(this.position.squaredDistanceTo(center)) / 12.0;
             if (distance > 1.0) {
                 return 0.0F;
             } else {
@@ -141,17 +141,17 @@ public final class CrystalDamage {
         }
 
         public float reduce(float raw) {
-            float damage = class_1280.method_5496(this.entity, raw, this.source, this.armor, this.toughness);
-            return class_1280.method_5497(damage * this.resistance, this.protection);
+            float damage = DamageUtil.getDamageLeft(this.entity, raw, this.source, this.armor, this.toughness);
+            return DamageUtil.getInflictedDamage(damage * this.resistance, this.protection);
         }
 
-        public float damage(class_243 center, float power, class_2338 ignored) {
+        public float damage(Vec3d center, float power, BlockPos ignored) {
             return this.reduce(this.raw(center, power, ignored));
         }
 
-        public float raw(class_243 center, float power, class_2338 ignored) {
+        public float raw(Vec3d center, float power, BlockPos ignored) {
             double diameter = power * 2.0;
-            double distance = Math.sqrt(this.position.method_1025(center)) / diameter;
+            double distance = Math.sqrt(this.position.squaredDistanceTo(center)) / diameter;
             if (distance > 1.0) {
                 return 0.0F;
             } else {
@@ -160,42 +160,42 @@ public final class CrystalDamage {
             }
         }
 
-        private float blocked(class_243 center, float damage) {
+        private float blocked(Vec3d center, float damage) {
             if (this.shield != null && !(damage <= 0.0F)) {
-                class_243 facing = this.entity.method_5631(0.0F, this.entity.method_5791());
-                class_243 toward = center.method_1020(this.position);
-                class_243 flat = new class_243(toward.field_1352, 0.0, toward.field_1350).method_1029();
-                double angle = Math.acos(class_3532.method_15350(flat.method_1026(facing), -1.0, 1.0));
-                return this.shield.method_67202(this.source, damage, angle);
+                Vec3d facing = this.entity.getRotationVector(0.0F, this.entity.getHeadYaw());
+                Vec3d toward = center.subtract(this.position);
+                Vec3d flat = new Vec3d(toward.x, 0.0, toward.z).normalize();
+                double angle = Math.acos(MathHelper.clamp(flat.dotProduct(facing), -1.0, 1.0));
+                return this.shield.getDamageReductionAmount(this.source, damage, angle);
             } else {
                 return 0.0F;
             }
         }
 
-        public float upperBound(class_243 center) {
-            double distance = Math.sqrt(this.position.method_1025(center)) / 12.0;
+        public float upperBound(Vec3d center) {
+            double distance = Math.sqrt(this.position.squaredDistanceTo(center)) / 12.0;
             return distance > 1.0 ? 0.0F : this.reduce(this.scaled(CrystalDamage.falloff(1.0 - distance)));
         }
 
-        public float upperBound(class_243 center, float power) {
+        public float upperBound(Vec3d center, float power) {
             double diameter = power * 2.0;
-            double distance = Math.sqrt(this.position.method_1025(center)) / diameter;
+            double distance = Math.sqrt(this.position.squaredDistanceTo(center)) / diameter;
             return distance > 1.0 ? 0.0F : this.reduce(this.scaled(CrystalDamage.falloff(1.0 - distance, diameter)));
         }
 
-        private float exposure(class_243 center, boolean baseToCome) {
+        private float exposure(Vec3d center, boolean baseToCome) {
             Float known = this.exposures.get(center);
             if (known != null) {
                 return known;
             } else {
-                class_238 base = baseToCome ? new class_238(class_2338.method_49637(center.field_1352, center.field_1351 - 0.5, center.field_1350)) : null;
-                float seen = !this.openAir(center, null) || base != null && this.hull(center).method_994(base) ? this.seenPercent(center, base, null) : 1.0F;
+                Box base = baseToCome ? new Box(BlockPos.ofFloored(center.x, center.y - 0.5, center.z)) : null;
+                float seen = !this.openAir(center, null) || base != null && this.hull(center).intersects(base) ? this.seenPercent(center, base, null) : 1.0F;
                 this.exposures.put(center, seen);
                 return seen;
             }
         }
 
-        private float blastExposure(class_243 center, class_2338 ignored) {
+        private float blastExposure(Vec3d center, BlockPos ignored) {
             CrystalDamage.Blast key = new CrystalDamage.Blast(center, ignored);
             Float known = this.blastExposures.get(key);
             if (known != null) {
@@ -207,26 +207,26 @@ public final class CrystalDamage {
             }
         }
 
-        private class_238 hull(class_243 center) {
-            return this.box.method_991(new class_238(center, center));
+        private Box hull(Vec3d center) {
+            return this.box.union(new Box(center, center));
         }
 
-        private boolean openAir(class_243 center, class_2338 ignored) {
-            class_1937 level = this.entity.method_73183();
-            class_3726 context = class_3726.method_16195(this.entity);
-            int minX = class_3532.method_15357(Math.min(this.box.field_1323, center.field_1352));
-            int minY = class_3532.method_15357(Math.min(this.box.field_1322, center.field_1351));
-            int minZ = class_3532.method_15357(Math.min(this.box.field_1321, center.field_1350));
-            int maxX = class_3532.method_15357(Math.max(this.box.field_1320, center.field_1352));
-            int maxY = class_3532.method_15357(Math.max(this.box.field_1325, center.field_1351));
-            int maxZ = class_3532.method_15357(Math.max(this.box.field_1324, center.field_1350));
-            class_2339 pos = new class_2339();
+        private boolean openAir(Vec3d center, BlockPos ignored) {
+            World level = this.entity.getEntityWorld();
+            ShapeContext context = ShapeContext.of(this.entity);
+            int minX = MathHelper.floor(Math.min(this.box.minX, center.x));
+            int minY = MathHelper.floor(Math.min(this.box.minY, center.y));
+            int minZ = MathHelper.floor(Math.min(this.box.minZ, center.z));
+            int maxX = MathHelper.floor(Math.max(this.box.maxX, center.x));
+            int maxY = MathHelper.floor(Math.max(this.box.maxY, center.y));
+            int maxZ = MathHelper.floor(Math.max(this.box.maxZ, center.z));
+            Mutable pos = new Mutable();
 
             for (int x = minX; x <= maxX; x++) {
                 for (int y = minY; y <= maxY; y++) {
                     for (int z = minZ; z <= maxZ; z++) {
-                        pos.method_10103(x, y, z);
-                        if (!pos.equals(ignored) && !level.method_8320(pos).method_26194(level, pos, context).method_1110()) {
+                        pos.set(x, y, z);
+                        if (!pos.equals(ignored) && !level.getBlockState(pos).getCollisionShape(level, pos, context).isEmpty()) {
                             return false;
                         }
                     }
@@ -236,27 +236,27 @@ public final class CrystalDamage {
             return true;
         }
 
-        private float seenPercent(class_243 center, class_238 base, class_2338 ignored) {
-            double stepX = 1.0 / ((this.box.field_1320 - this.box.field_1323) * 2.0 + 1.0);
-            double stepY = 1.0 / ((this.box.field_1325 - this.box.field_1322) * 2.0 + 1.0);
-            double stepZ = 1.0 / ((this.box.field_1324 - this.box.field_1321) * 2.0 + 1.0);
+        private float seenPercent(Vec3d center, Box base, BlockPos ignored) {
+            double stepX = 1.0 / ((this.box.maxX - this.box.minX) * 2.0 + 1.0);
+            double stepY = 1.0 / ((this.box.maxY - this.box.minY) * 2.0 + 1.0);
+            double stepZ = 1.0 / ((this.box.maxZ - this.box.minZ) * 2.0 + 1.0);
             double offsetX = (1.0 - Math.floor(1.0 / stepX) * stepX) / 2.0;
             double offsetZ = (1.0 - Math.floor(1.0 / stepZ) * stepZ) / 2.0;
             if (!(stepX < 0.0) && !(stepY < 0.0) && !(stepZ < 0.0)) {
-                class_1937 level = this.entity.method_73183();
+                World level = this.entity.getEntityWorld();
                 int seen = 0;
                 int total = 0;
 
                 for (double fx = 0.0; fx <= 1.0; fx += stepX) {
                     for (double fy = 0.0; fy <= 1.0; fy += stepY) {
                         for (double fz = 0.0; fz <= 1.0; fz += stepZ) {
-                            class_243 from = new class_243(
-                                class_3532.method_16436(fx, this.box.field_1323, this.box.field_1320) + offsetX,
-                                class_3532.method_16436(fy, this.box.field_1322, this.box.field_1325),
-                                class_3532.method_16436(fz, this.box.field_1321, this.box.field_1324) + offsetZ
+                            Vec3d from = new Vec3d(
+                                MathHelper.lerp(fx, this.box.minX, this.box.maxX) + offsetX,
+                                MathHelper.lerp(fy, this.box.minY, this.box.maxY),
+                                MathHelper.lerp(fz, this.box.minZ, this.box.maxZ) + offsetZ
                             );
-                            class_3965 hit = level.method_17742(new class_3959(from, center, class_3960.field_17558, class_242.field_1348, this.entity));
-                            if ((hit.method_17783() == class_240.field_1333 || hit.method_17777().equals(ignored))
+                            BlockHitResult hit = level.raycast(new RaycastContext(from, center, ShapeType.COLLIDER, FluidHandling.NONE, this.entity));
+                            if ((hit.getType() == Type.MISS || hit.getBlockPos().equals(ignored))
                                 && (base == null || !throughBlock(base, from, center))) {
                                 seen++;
                             }
@@ -272,24 +272,24 @@ public final class CrystalDamage {
             }
         }
 
-        private static boolean throughBlock(class_238 block, class_243 from, class_243 to) {
-            class_243 end = new class_243(
-                class_3532.method_16436(1.0E-7, to.field_1352, from.field_1352),
-                class_3532.method_16436(1.0E-7, to.field_1351, from.field_1351),
-                class_3532.method_16436(1.0E-7, to.field_1350, from.field_1350)
+        private static boolean throughBlock(Box block, Vec3d from, Vec3d to) {
+            Vec3d end = new Vec3d(
+                MathHelper.lerp(1.0E-7, to.x, from.x),
+                MathHelper.lerp(1.0E-7, to.y, from.y),
+                MathHelper.lerp(1.0E-7, to.z, from.z)
             );
-            return block.method_1006(from) || block.method_992(from, end).isPresent();
+            return block.contains(from) || block.raycast(from, end).isPresent();
         }
 
         private float scaled(float damage) {
-            if (!(this.entity instanceof class_1657)) {
+            if (!(this.entity instanceof PlayerEntity)) {
                 return damage;
             } else {
-                return switch (this.entity.method_73183().method_8407()) {
-                    case field_5801 -> 0.0F;
-                    case field_5805 -> Math.min(damage / 2.0F + 1.0F, damage);
-                    case field_5802 -> damage;
-                    case field_5807 -> damage * 1.5F;
+                return switch (this.entity.getEntityWorld().getDifficulty()) {
+                    case PEACEFUL -> 0.0F;
+                    case EASY -> Math.min(damage / 2.0F + 1.0F, damage);
+                    case NORMAL -> damage;
+                    case HARD -> damage * 1.5F;
                     default -> throw new MatchException(null, null);
                 };
             }

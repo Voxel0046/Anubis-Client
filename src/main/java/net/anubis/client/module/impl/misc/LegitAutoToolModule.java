@@ -8,25 +8,25 @@ import net.anubis.client.module.setting.BooleanSetting;
 import net.anubis.client.util.antivanish.AntiVanishText;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1292;
-import net.minecraft.class_1293;
-import net.minecraft.class_1294;
-import net.minecraft.class_1304;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2338;
-import net.minecraft.class_2561;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_3486;
-import net.minecraft.class_3489;
-import net.minecraft.class_3965;
-import net.minecraft.class_5134;
-import net.minecraft.class_746;
-import net.minecraft.class_9290;
-import net.minecraft.class_9334;
-import net.minecraft.class_239.class_240;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffectUtil;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.text.Text;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
 
 @Environment(EnvType.CLIENT)
 public final class LegitAutoToolModule extends ClientModule {
@@ -35,7 +35,7 @@ public final class LegitAutoToolModule extends ClientModule {
     private static final String SHARD_LORE = "breaks 9 blocks at once";
     private final BooleanSetting drill = this.addSetting("use-drill-for-instabreak", new BooleanSetting("Drill Instabreak", true));
     private final BooleanSetting delayed = this.addSetting("delay", new BooleanSetting("Delay", true));
-    private class_2338 target;
+    private BlockPos target;
     private int pending = -1;
     private int delay;
     private int origin = -1;
@@ -53,7 +53,7 @@ public final class LegitAutoToolModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        if (this.origin != -1 && class_310.method_1551().field_1724 != null) {
+        if (this.origin != -1 && MinecraftClient.getInstance().player != null) {
             this.select(this.origin);
         }
 
@@ -71,24 +71,24 @@ public final class LegitAutoToolModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && mc.field_1687 != null) {
-            int selected = player.method_31548().method_67532();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && mc.world != null) {
+            int selected = player.getInventory().getSelectedSlot();
             if (this.origin != -1 && selected != this.ourSlot) {
                 this.origin = -1;
             }
 
-            class_2338 aimed = mc.field_1755 == null && mc.field_1690.field_1886.method_1434() ? aimedBlock(mc) : null;
-            class_2680 state = aimed == null ? null : mc.field_1687.method_8320(aimed);
-            if (aimed != null && !state.method_26215()) {
+            BlockPos aimed = mc.currentScreen == null && mc.options.attackKey.isPressed() ? aimedBlock(mc) : null;
+            BlockState state = aimed == null ? null : mc.world.getBlockState(aimed);
+            if (aimed != null && !state.isAir()) {
                 if (!aimed.equals(this.target)) {
-                    this.target = aimed.method_10062();
+                    this.target = aimed.toImmutable();
                     this.pending = -1;
                     this.delay = 0;
                 }
 
-                int shard = shardSlot(player.method_31548(), state, selected);
+                int shard = shardSlot(player.getInventory(), state, selected);
                 if (this.drill.get()) {
                     int drillSlot = this.drillSlot(mc, state, aimed, shard);
                     if (drillSlot != -1) {
@@ -128,19 +128,19 @@ public final class LegitAutoToolModule extends ClientModule {
         }
     }
 
-    private static class_2338 aimedBlock(class_310 mc) {
-        return mc.field_1765 instanceof class_3965 hit && hit.method_17783() == class_240.field_1332 ? hit.method_17777() : null;
+    private static BlockPos aimedBlock(MinecraftClient mc) {
+        return mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() == Type.BLOCK ? hit.getBlockPos() : null;
     }
 
-    private int drillSlot(class_310 mc, class_2680 state, class_2338 pos, int shard) {
+    private int drillSlot(MinecraftClient mc, BlockState state, BlockPos pos, int shard) {
         if (shard != -1) {
             return breakingDelta(mc, shard, state, pos) >= 1.0F ? shard : -1;
         } else {
-            class_1661 inventory = mc.field_1724.method_31548();
+            PlayerInventory inventory = mc.player.getInventory();
 
             for (int slot = 0; slot < 9; slot++) {
-                class_1799 stack = inventory.method_5438(slot);
-                if (stack.method_31574(class_1802.field_22024) && !stack.method_63692() && breakingDelta(mc, slot, state, pos) >= 1.0F) {
+                ItemStack stack = inventory.getStack(slot);
+                if (stack.isOf(Items.NETHERITE_PICKAXE) && !stack.willBreakNextUse() && breakingDelta(mc, slot, state, pos) >= 1.0F) {
                     return slot;
                 }
             }
@@ -149,16 +149,16 @@ public final class LegitAutoToolModule extends ClientModule {
         }
     }
 
-    private int bestSlot(class_310 mc, class_2680 state, class_2338 pos, int selected, int shard) {
-        class_1661 inventory = mc.field_1724.method_31548();
-        class_1799 held = inventory.method_5438(selected);
-        boolean dropHeld = selected == this.ourSlot && this.origin != -1 && held.method_63692();
+    private int bestSlot(MinecraftClient mc, BlockState state, BlockPos pos, int selected, int shard) {
+        PlayerInventory inventory = mc.player.getInventory();
+        ItemStack held = inventory.getStack(selected);
+        boolean dropHeld = selected == this.ourSlot && this.origin != -1 && held.willBreakNextUse();
         int best = selected;
         float bestDelta = dropHeld ? -1.0F : breakingDelta(mc, selected, state, pos);
 
         for (int slot = 0; slot < 9; slot++) {
-            class_1799 stack = inventory.method_5438(slot);
-            if (slot != selected && !stack.method_7960() && !stack.method_63692()) {
+            ItemStack stack = inventory.getStack(slot);
+            if (slot != selected && !stack.isEmpty() && !stack.willBreakNextUse()) {
                 float delta = breakingDelta(mc, slot, state, pos);
                 if (delta > bestDelta) {
                     bestDelta = delta;
@@ -167,15 +167,15 @@ public final class LegitAutoToolModule extends ClientModule {
             }
         }
 
-        return shard != -1 && inventory.method_5438(best).method_31573(class_3489.field_42614) ? shard : best;
+        return shard != -1 && inventory.getStack(best).isIn(ItemTags.PICKAXES) ? shard : best;
     }
 
-    private static int shardSlot(class_1661 inventory, class_2680 state, int selected) {
-        if (isShardFor(inventory.method_5438(selected), state)) {
+    private static int shardSlot(PlayerInventory inventory, BlockState state, int selected) {
+        if (isShardFor(inventory.getStack(selected), state)) {
             return selected;
         } else {
             for (int slot = 0; slot < 9; slot++) {
-                if (slot != selected && isShardFor(inventory.method_5438(slot), state)) {
+                if (slot != selected && isShardFor(inventory.getStack(slot), state)) {
                     return slot;
                 }
             }
@@ -184,17 +184,17 @@ public final class LegitAutoToolModule extends ClientModule {
         }
     }
 
-    private static boolean isShardFor(class_1799 stack, class_2680 state) {
-        return !stack.method_63692() && stack.method_7951(state) && isShardPickaxe(stack);
+    private static boolean isShardFor(ItemStack stack, BlockState state) {
+        return !stack.willBreakNextUse() && stack.isSuitableFor(state) && isShardPickaxe(stack);
     }
 
-    private static boolean isShardPickaxe(class_1799 stack) {
-        if (!stack.method_31573(class_3489.field_42614)) {
+    private static boolean isShardPickaxe(ItemStack stack) {
+        if (!stack.isIn(ItemTags.PICKAXES)) {
             return false;
-        } else if (AntiVanishText.normalize(stack.method_7964().getString()).contains("shard pickaxe")) {
+        } else if (AntiVanishText.normalize(stack.getName().getString()).contains("shard pickaxe")) {
             return true;
         } else {
-            for (class_2561 line : ((class_9290)stack.method_58695(class_9334.field_49632, class_9290.field_49340)).comp_2400()) {
+            for (Text line : ((LoreComponent)stack.getOrDefault(DataComponentTypes.LORE, LoreComponent.DEFAULT)).lines()) {
                 if (AntiVanishText.normalize(line.getString()).contains("breaks 9 blocks at once")) {
                     return true;
                 }
@@ -204,37 +204,37 @@ public final class LegitAutoToolModule extends ClientModule {
         }
     }
 
-    private static float breakingDelta(class_310 mc, int slot, class_2680 state, class_2338 pos) {
-        float hardness = state.method_26214(mc.field_1687, pos);
+    private static float breakingDelta(MinecraftClient mc, int slot, BlockState state, BlockPos pos) {
+        float hardness = state.getHardness(mc.world, pos);
         if (hardness == -1.0F) {
             return 0.0F;
         } else {
-            class_746 player = mc.field_1724;
-            class_1799 stack = player.method_31548().method_5438(slot);
-            float speed = stack.method_7924(state);
+            ClientPlayerEntity player = mc.player;
+            ItemStack stack = player.getInventory().getStack(slot);
+            float speed = stack.getMiningSpeedMultiplier(state);
             if (speed > 1.0F) {
                 double[] own = new double[]{0.0};
-                stack.method_57354(class_1304.field_6173, (attribute, modifier) -> {
-                    if (attribute == class_5134.field_51581) {
-                        own[0] += modifier.comp_2449();
+                stack.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+                    if (attribute == EntityAttributes.MINING_EFFICIENCY) {
+                        own[0] += modifier.value();
                     }
                 });
                 speed += (float)own[0];
             }
 
-            boolean correct = !state.method_29291() || stack.method_7951(state);
+            boolean correct = !state.isToolRequired() || stack.isSuitableFor(state);
             return withMiningModifiers(player, speed) / hardness / (correct ? 30 : 100);
         }
     }
 
-    private static float withMiningModifiers(class_746 player, float speed) {
-        if (class_1292.method_5576(player)) {
-            speed *= 1.0F + (class_1292.method_5575(player) + 1) * 0.2F;
+    private static float withMiningModifiers(ClientPlayerEntity player, float speed) {
+        if (StatusEffectUtil.hasHaste(player)) {
+            speed *= 1.0F + (StatusEffectUtil.getHasteAmplifier(player) + 1) * 0.2F;
         }
 
-        class_1293 fatigue = player.method_6112(class_1294.field_5901);
+        StatusEffectInstance fatigue = player.getStatusEffect(StatusEffects.MINING_FATIGUE);
         if (fatigue != null) {
-            speed *= switch (fatigue.method_5578()) {
+            speed *= switch (fatigue.getAmplifier()) {
                 case 0 -> 0.3F;
                 case 1 -> 0.09F;
                 case 2 -> 0.0027F;
@@ -242,12 +242,12 @@ public final class LegitAutoToolModule extends ClientModule {
             };
         }
 
-        speed *= (float)player.method_45325(class_5134.field_49076);
-        if (player.method_5777(class_3486.field_15517)) {
-            speed *= (float)player.method_45325(class_5134.field_51576);
+        speed *= (float)player.getAttributeValue(EntityAttributes.BLOCK_BREAK_SPEED);
+        if (player.isSubmergedIn(FluidTags.WATER)) {
+            speed *= (float)player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED);
         }
 
-        if (!player.method_24828()) {
+        if (!player.isOnGround()) {
             speed /= 5.0F;
         }
 
@@ -255,12 +255,12 @@ public final class LegitAutoToolModule extends ClientModule {
     }
 
     private void select(int slot) {
-        class_1661 inventory = class_310.method_1551().field_1724.method_31548();
+        PlayerInventory inventory = MinecraftClient.getInstance().player.getInventory();
         if (this.origin == -1) {
-            this.origin = inventory.method_67532();
+            this.origin = inventory.getSelectedSlot();
         }
 
-        inventory.method_61496(slot);
+        inventory.setSelectedSlot(slot);
         this.ourSlot = slot;
         this.returnDelay = this.switchDelay();
     }

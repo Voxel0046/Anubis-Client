@@ -72,8 +72,8 @@ public abstract class Setting {
                 } else {
                     listener.run();
                 }
-            } catch (Throwable var4) {
-                LOGGER.error("Setting change listener failed for '{}'", this.name, var4);
+            } catch (Throwable e) {
+                LOGGER.error("Setting change listener failed for '{}'", this.name, e);
             }
         }
     }
@@ -144,7 +144,7 @@ public abstract class Setting {
             if (left.isNumber() && right.isNumber()) {
                 try {
                     return left.getAsBigDecimal().compareTo(right.getAsBigDecimal()) == 0;
-                } catch (NumberFormatException var6) {
+                } catch (NumberFormatException ignored) {
                     return false;
                 }
             } else {
@@ -204,5 +204,5 @@ public abstract class Setting {
         this.notifyChanged();
     }
 
-    protected abstract void deserializeValue(JsonElement var1);
+    protected abstract void deserializeValue(JsonElement element2);
 }

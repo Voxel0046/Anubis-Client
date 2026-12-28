@@ -7,9 +7,9 @@ import net.fabricmc.api.Environment;
 public interface CharacterHolder {
     WornCharacter anubis$character();
 
-    void anubis$setCharacter(WornCharacter var1);
+    void anubis$setCharacter(WornCharacter wornCharacter);
 
     float anubis$seat();
 
-    void anubis$setSeat(float var1);
+    void anubis$setSeat(float f);
 }

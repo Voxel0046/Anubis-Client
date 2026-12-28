@@ -8,7 +8,7 @@ import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.class_5596;
+import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.List;
 import net.anubis.client.event.Stage;
@@ -22,30 +22,30 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.MobilePerformance;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1011;
-import net.minecraft.class_1049;
-import net.minecraft.class_10799;
-import net.minecraft.class_12075;
-import net.minecraft.class_12245;
-import net.minecraft.class_12247;
-import net.minecraft.class_12253;
-import net.minecraft.class_1309;
-import net.minecraft.class_1921;
-import net.minecraft.class_243;
-import net.minecraft.class_290;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_4588;
-import net.minecraft.class_4725;
-import net.minecraft.class_638;
-import net.minecraft.class_742;
-import net.minecraft.class_4597.class_4598;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.LayeringTransform;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider.Immediate;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.MipmapHelper;
+import net.minecraft.client.texture.MipmapStrategy;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.ResourceTexture;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class JumpCirclesModule extends ClientModule {
     public static volatile JumpCirclesModule active;
-    public static final class_2960 LOGO_TEXTURE = class_2960.method_60655("anubis", "textures/misc/jump_circle_logo.png");
-    public static final class_2960 LOGO_GLOW_TEXTURE = class_2960.method_60655("anubis", "textures/misc/jump_circle_logo_glow.png");
+    public static final Identifier LOGO_TEXTURE = Identifier.of("anubis", "textures/misc/jump_circle_logo.png");
+    public static final Identifier LOGO_GLOW_TEXTURE = Identifier.of("anubis", "textures/misc/jump_circle_logo_glow.png");
     private static final String COLOR_ACCENT = "Accent";
     private static final String COLOR_CUSTOM = "Custom";
     private static final int MAX_RINGS = 24;
@@ -114,13 +114,13 @@ public final class JumpCirclesModule extends ClientModule {
         this.levelKey = 0;
     }
 
-    public static void onJump(class_1309 entity) {
+    public static void onJump(LivingEntity entity) {
         JumpCirclesModule module = active;
         if (module != null) {
-            class_310 mc = class_310.method_1551();
-            if (entity == mc.field_1724 && mc.field_1687 != null) {
-                module.syncLevel(mc.field_1687);
-                module.spawn(entity.method_23317(), entity.method_23318(), entity.method_23321(), entity.method_36454());
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (entity == mc.player && mc.world != null) {
+                module.syncLevel(mc.world);
+                module.spawn(entity.getX(), entity.getY(), entity.getZ(), entity.getYaw());
             }
         }
     }
@@ -152,7 +152,7 @@ public final class JumpCirclesModule extends ClientModule {
         return (long)(this.duration.get() * 1.0E9);
     }
 
-    private void syncLevel(class_638 level) {
+    private void syncLevel(ClientWorld level) {
         int key = System.identityHashCode(level);
         if (key != this.levelKey) {
             this.levelKey = key;
@@ -163,8 +163,8 @@ public final class JumpCirclesModule extends ClientModule {
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        class_638 level = mc.field_1687;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientWorld level = mc.world;
         if (level == null) {
             this.clear();
         } else {
@@ -175,17 +175,17 @@ public final class JumpCirclesModule extends ClientModule {
                 }
             } else {
                 this.tick++;
-                List<class_742> players = level.method_18456();
+                List<AbstractClientPlayerEntity> players = level.getPlayers();
 
                 for (int i = 0; i < players.size(); i++) {
-                    class_742 player = players.get(i);
-                    if (player != mc.field_1724) {
-                        JumpCirclesModule.Lift lift = (JumpCirclesModule.Lift)this.lifts.get(player.method_5628());
+                    AbstractClientPlayerEntity player = players.get(i);
+                    if (player != mc.player) {
+                        JumpCirclesModule.Lift lift = (JumpCirclesModule.Lift)this.lifts.get(player.getId());
                         if (lift == null) {
                             lift = new JumpCirclesModule.Lift();
                             lift.airTicks = 6;
                             lift.judged = true;
-                            this.lifts.put(player.method_5628(), lift);
+                            this.lifts.put(player.getId(), lift);
                         }
 
                         lift.seen = this.tick;
@@ -201,17 +201,17 @@ public final class JumpCirclesModule extends ClientModule {
         }
     }
 
-    private void track(class_742 player, JumpCirclesModule.Lift lift) {
-        if (player.method_24828()) {
-            lift.x = player.method_23317();
-            lift.y = player.method_23318();
-            lift.z = player.method_23321();
-            lift.yaw = player.method_36454();
+    private void track(AbstractClientPlayerEntity player, JumpCirclesModule.Lift lift) {
+        if (player.isOnGround()) {
+            lift.x = player.getX();
+            lift.y = player.getY();
+            lift.z = player.getZ();
+            lift.yaw = player.getYaw();
             lift.airTicks = -1;
             lift.judged = false;
         } else if (!lift.judged) {
             lift.airTicks++;
-            if (player.method_23318() - lift.y > 0.2) {
+            if (player.getY() - lift.y > 0.2) {
                 lift.judged = true;
                 if (canLeaveRing(player)) {
                     this.spawn(lift.x, lift.y, lift.z, lift.yaw);
@@ -222,24 +222,24 @@ public final class JumpCirclesModule extends ClientModule {
         }
     }
 
-    private static boolean canLeaveRing(class_742 player) {
-        return !player.method_5765()
-            && !player.method_6128()
-            && !player.method_52535()
-            && !player.method_6101()
-            && player.field_6235 == 0
-            && !player.method_7325()
-            && !player.method_5767();
+    private static boolean canLeaveRing(AbstractClientPlayerEntity player) {
+        return !player.hasVehicle()
+            && !player.isGliding()
+            && !player.isInFluid()
+            && !player.isClimbing()
+            && player.hurtTime == 0
+            && !player.isSpectator()
+            && !player.isInvisible();
     }
 
-    public static void renderLevel(class_12075 camera) {
+    public static void renderLevel(CameraRenderState camera) {
         JumpCirclesModule module = active;
-        if (module != null && module.count > 0 && camera.field_63079) {
-            module.render(camera.field_63078);
+        if (module != null && module.count > 0 && camera.initialized) {
+            module.render(camera.pos);
         }
     }
 
-    private void render(class_243 camera) {
+    private void render(Vec3d camera) {
         long now = System.nanoTime();
         this.expire(now);
         if (this.count != 0) {
@@ -249,10 +249,10 @@ public final class JumpCirclesModule extends ClientModule {
             float life = (float)this.durationNanos();
             float core = 0.025F + 0.02F * radiusMax;
             int coreRgb = towardsWhite(rgb, 0.45F);
-            class_4598 buffers = class_310.method_1551().method_22940().method_23000();
+            Immediate buffers = MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers();
             if (this.logo.get()) {
                 float alpha = (argb >>> 24) / 255.0F;
-                class_4588 out = buffers.method_73477(JumpCirclesModule.Logo.GLOW_TYPE);
+                VertexConsumer out = buffers.getBuffer(JumpCirclesModule.Logo.GLOW_TYPE);
 
                 for (int n = 0; n < this.count; n++) {
                     int slot = (this.head + n) % 24;
@@ -261,8 +261,8 @@ public final class JumpCirclesModule extends ClientModule {
                     }
                 }
 
-                buffers.method_22994(JumpCirclesModule.Logo.GLOW_TYPE);
-                out = buffers.method_73477(JumpCirclesModule.Logo.TYPE);
+                buffers.draw(JumpCirclesModule.Logo.GLOW_TYPE);
+                out = buffers.getBuffer(JumpCirclesModule.Logo.TYPE);
 
                 for (int nx = 0; nx < this.count; nx++) {
                     int slot = (this.head + nx) % 24;
@@ -271,10 +271,10 @@ public final class JumpCirclesModule extends ClientModule {
                     }
                 }
 
-                buffers.method_22994(JumpCirclesModule.Logo.TYPE);
+                buffers.draw(JumpCirclesModule.Logo.TYPE);
             }
 
-            class_4588 out = buffers.method_73477(JumpCirclesModule.Ring.TYPE);
+            VertexConsumer out = buffers.getBuffer(JumpCirclesModule.Ring.TYPE);
 
             for (int nxx = 0; nxx < this.count; nxx++) {
                 int slot = (this.head + nxx) % 24;
@@ -295,14 +295,14 @@ public final class JumpCirclesModule extends ClientModule {
                 }
             }
 
-            buffers.method_22994(JumpCirclesModule.Ring.TYPE);
+            buffers.draw(JumpCirclesModule.Ring.TYPE);
         }
     }
 
-    private boolean pose(int slot, long now, float life, float radiusMax, class_243 camera) {
-        float cx = (float)(this.ringX[slot] - camera.field_1352);
-        float cy = (float)(this.ringY[slot] + 0.015 - camera.field_1351);
-        float cz = (float)(this.ringZ[slot] - camera.field_1350);
+    private boolean pose(int slot, long now, float life, float radiusMax, Vec3d camera) {
+        float cx = (float)(this.ringX[slot] - camera.x);
+        float cy = (float)(this.ringY[slot] + 0.015 - camera.y);
+        float cz = (float)(this.ringZ[slot] - camera.z);
         if ((double)cx * cx + (double)cy * cy + (double)cz * cz > 16384.0) {
             return false;
         } else {
@@ -324,7 +324,7 @@ public final class JumpCirclesModule extends ClientModule {
         }
     }
 
-    private void logo(class_4588 out, int slot, float inner, float scale, int argb) {
+    private void logo(VertexConsumer out, int slot, float inner, float scale, int argb) {
         if (!(inner <= 0.0F)) {
             float half = 0.75F * inner / 0.9277344F;
             float fx = this.ringFacingX[slot];
@@ -338,14 +338,14 @@ public final class JumpCirclesModule extends ClientModule {
             float az = (fz - fx) * half;
             float bx = (fx - fz) * half;
             float bz = (fz + fx) * half;
-            out.method_22912(x + ax, y, z + az).method_22913(0.0F, 0.0F).method_39415(argb);
-            out.method_22912(x + bx, y, z + bz).method_22913(1.0F, 0.0F).method_39415(argb);
-            out.method_22912(x - ax, y, z - az).method_22913(1.0F, 1.0F).method_39415(argb);
-            out.method_22912(x - bx, y, z - bz).method_22913(0.0F, 1.0F).method_39415(argb);
+            out.vertex(x + ax, y, z + az).texture(0.0F, 0.0F).color(argb);
+            out.vertex(x + bx, y, z + bz).texture(1.0F, 0.0F).color(argb);
+            out.vertex(x - ax, y, z - az).texture(1.0F, 1.0F).color(argb);
+            out.vertex(x - bx, y, z - bz).texture(0.0F, 1.0F).color(argb);
         }
     }
 
-    private static void band(class_4588 out, float x, float y, float z, float r0, int c0, float r1, int c1) {
+    private static void band(VertexConsumer out, float x, float y, float z, float r0, int c0, float r1, int c1) {
         int segments = MobilePerformance.segments(64, 32);
 
         for (int i = 0; i < segments; i++) {
@@ -355,10 +355,10 @@ public final class JumpCirclesModule extends ClientModule {
             float sinA = SIN[from];
             float cosB = COS[to];
             float sinB = SIN[to];
-            out.method_22912(x + cosA * r0, y, z + sinA * r0).method_39415(c0);
-            out.method_22912(x + cosB * r0, y, z + sinB * r0).method_39415(c0);
-            out.method_22912(x + cosB * r1, y, z + sinB * r1).method_39415(c1);
-            out.method_22912(x + cosA * r1, y, z + sinA * r1).method_39415(c1);
+            out.vertex(x + cosA * r0, y, z + sinA * r0).color(c0);
+            out.vertex(x + cosB * r0, y, z + sinB * r0).color(c0);
+            out.vertex(x + cosB * r1, y, z + sinB * r1).color(c1);
+            out.vertex(x + cosA * r1, y, z + sinA * r1).color(c1);
         }
     }
 
@@ -399,66 +399,66 @@ public final class JumpCirclesModule extends ClientModule {
     @Environment(EnvType.CLIENT)
     private static final class Logo {
         static final RenderPipeline PIPELINE = RenderPipeline.builder(new Snippet[]{net.anubis.client.util.AccessHelper.renderPipelineSnippet()})
-            .withLocation(class_2960.method_60655("anubis", "pipeline/jump_circle_logo"))
+            .withLocation(Identifier.of("anubis", "pipeline/jump_circle_logo"))
             .withVertexShader("core/position_tex_color")
             .withFragmentShader("core/position_tex_color")
             .withSampler("Sampler0")
             .withBlend(BlendFunction.TRANSLUCENT)
             .withDepthWrite(false)
             .withCull(false)
-            .withVertexFormat(class_290.field_1575, class_5596.field_27382)
+            .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
             .build();
-        static final class_1921 TYPE = net.anubis.client.util.AccessHelper.createRenderType(
+        static final RenderLayer TYPE = net.anubis.client.util.AccessHelper.createRenderType(
             "anubis_jump_circle_logo",
-            class_12247.method_75927(PIPELINE).method_75934("Sampler0", JumpCirclesModule.LOGO_TEXTURE).method_75930(class_12245.field_63976).method_75938()
+            RenderSetup.builder(PIPELINE).texture("Sampler0", JumpCirclesModule.LOGO_TEXTURE).layeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING).build()
         );
-        static final class_1921 GLOW_TYPE = net.anubis.client.util.AccessHelper.createRenderType(
+        static final RenderLayer GLOW_TYPE = net.anubis.client.util.AccessHelper.createRenderType(
             "anubis_jump_circle_logo_glow",
-            class_12247.method_75927(PIPELINE)
-                .method_75934("Sampler0", JumpCirclesModule.LOGO_GLOW_TEXTURE)
-                .method_75930(class_12245.field_63976)
-                .method_75938()
+            RenderSetup.builder(PIPELINE)
+                .texture("Sampler0", JumpCirclesModule.LOGO_GLOW_TEXTURE)
+                .layeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                .build()
         );
 
         static {
-            class_310.method_1551()
-                .method_1531()
-                .method_65876(JumpCirclesModule.LOGO_TEXTURE, new JumpCirclesModule.LogoTexture(JumpCirclesModule.LOGO_TEXTURE));
-            class_310.method_1551()
-                .method_1531()
-                .method_65876(JumpCirclesModule.LOGO_GLOW_TEXTURE, new JumpCirclesModule.LogoTexture(JumpCirclesModule.LOGO_GLOW_TEXTURE));
+            MinecraftClient.getInstance()
+                .getTextureManager()
+                .registerTexture(JumpCirclesModule.LOGO_TEXTURE, new JumpCirclesModule.LogoTexture(JumpCirclesModule.LOGO_TEXTURE));
+            MinecraftClient.getInstance()
+                .getTextureManager()
+                .registerTexture(JumpCirclesModule.LOGO_GLOW_TEXTURE, new JumpCirclesModule.LogoTexture(JumpCirclesModule.LOGO_GLOW_TEXTURE));
         }
     }
 
     @Environment(EnvType.CLIENT)
-    private static final class LogoTexture extends class_1049 {
-        LogoTexture(class_2960 id) {
+    private static final class LogoTexture extends ResourceTexture {
+        LogoTexture(Identifier id) {
             super(id);
         }
 
-        protected void method_65856(class_1011 image) {
-            int levels = 32 - Integer.numberOfLeadingZeros(Math.min(image.method_4307(), image.method_4323()));
-            class_1011[] mips = class_4725.method_24102(this.method_65859(), new class_1011[]{image}, levels - 1, class_12253.field_64077, 0.0F);
-            boolean var11 = false;
+        protected void load(NativeImage image) {
+            int levels = 32 - Integer.numberOfLeadingZeros(Math.min(image.getWidth(), image.getHeight()));
+            NativeImage[] mips = MipmapHelper.getMipmapLevelsImages(this.getId(), new NativeImage[]{image}, levels - 1, MipmapStrategy.MEAN, 0.0F);
+            boolean flag = false;
 
             try {
-                var11 = true;
+                flag = true;
                 GpuDevice level = RenderSystem.getDevice();
                 this.close();
-                this.field_56974 = level.createTexture(
-                    this.method_65859()::toString, 5, TextureFormat.RGBA8, image.method_4307(), image.method_4323(), 1, levels
+                this.glTexture = level.createTexture(
+                    this.getId()::toString, 5, TextureFormat.RGBA8, image.getWidth(), image.getHeight(), 1, levels
                 );
-                this.field_60597 = level.createTextureView(this.field_56974);
+                this.glTextureView = level.createTextureView(this.glTexture);
                 CommandEncoder encoder = level.createCommandEncoder();
 
                 for (int levelx = 0; levelx < levels; levelx++) {
-                    class_1011 mip = mips[levelx];
-                    encoder.writeToTexture(this.field_56974, mip, levelx, 0, 0, 0, mip.method_4307(), mip.method_4323(), 0, 0);
+                    NativeImage mip = mips[levelx];
+                    encoder.writeToTexture(this.glTexture, mip, levelx, 0, 0, 0, mip.getWidth(), mip.getHeight(), 0, 0);
                 }
 
-                var11 = false;
+                flag = false;
             } finally {
-                if (var11) {
+                if (flag) {
                     for (int level = 1; level < mips.length; level++) {
                         mips[level].close();
                     }
@@ -469,14 +469,14 @@ public final class JumpCirclesModule extends ClientModule {
                 mips[level].close();
             }
 
-            this.field_63613 = RenderSystem.getSamplerCache().method_76520(FilterMode.LINEAR, true);
+            this.sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR, true);
         }
     }
 
     @Environment(EnvType.CLIENT)
     private static final class Ring {
-        static final class_1921 TYPE = net.anubis.client.util.AccessHelper.createRenderType(
-            "anubis_jump_circles", class_12247.method_75927(class_10799.field_56865).method_75930(class_12245.field_63976).method_75938()
+        static final RenderLayer TYPE = net.anubis.client.util.AccessHelper.createRenderType(
+            "anubis_jump_circles", RenderSetup.builder(RenderPipelines.DEBUG_QUADS).layeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING).build()
         );
     }
 }

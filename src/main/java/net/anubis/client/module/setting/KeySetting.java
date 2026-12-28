@@ -39,7 +39,7 @@ public final class KeySetting extends Setting {
                 if (key == -1 || ModuleKeybinds.isBindable(key)) {
                     this.value = key;
                 }
-            } catch (RuntimeException var3) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

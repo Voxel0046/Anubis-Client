@@ -21,12 +21,12 @@ import net.anubis.client.gui.ItemLook;
 import net.anubis.client.module.impl.misc.NoInvLeakModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1041;
-import net.minecraft.class_10725;
-import net.minecraft.class_1799;
-import net.minecraft.class_310;
-import net.minecraft.class_408;
-import net.minecraft.class_437;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.util.Window;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Atlases;
 import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +45,7 @@ public final class StreamOverlay {
     private static final int FALLBACK_BACKGROUND = -7631989;
     private static final int[] BLANK = new int[0];
     private static final Runnable NOTHING = () -> {};
-    private static final class_1799[] stack = new class_1799[42];
+    private static final ItemStack[] stack = new ItemStack[42];
     private static final int[] guiX = new int[42];
     private static final int[] guiY = new int[42];
     private static long mask;
@@ -59,7 +59,7 @@ public final class StreamOverlay {
     private static final DigitFont.Sink FAKE_SINK = (x, y, w, h, argb) -> fakeList.addRectFilled(
         x, y, x + w, y + h, argb & -16711936 | argb << 16 & 0xFF0000 | argb >>> 16 & 0xFF
     );
-    private static final class_1799[] shownStack = new class_1799[42];
+    private static final ItemStack[] shownStack = new ItemStack[42];
     private static final int[] shownX = new int[42];
     private static final int[] shownY = new int[42];
     private static final int[] shownCount = new int[42];
@@ -77,7 +77,7 @@ public final class StreamOverlay {
     private static int boxX;
     private static int boxY;
     private static boolean backgroundValid;
-    private static class_1799 cursorStack;
+    private static ItemStack cursorStack;
     private static int cursorCount;
     private static int cursorBar;
     private static int cursorScale;
@@ -122,20 +122,20 @@ public final class StreamOverlay {
         failed = false;
     }
 
-    public static void hotbar(int slot, int x, int y, class_1799 item) {
+    public static void hotbar(int slot, int x, int y, ItemStack item) {
         if (hotbarVisible()) {
             record(slot, x, y, item);
         }
     }
 
-    public static void container(int slot, int x, int y, class_1799 item, boolean isHovered) {
+    public static void container(int slot, int x, int y, ItemStack item, boolean isHovered) {
         record(slot, x, y, item);
         if (isHovered) {
             hovered = slot;
         }
     }
 
-    public static void carried(class_1799 item, int x, int y) {
+    public static void carried(ItemStack item, int x, int y) {
         record(41, x, y, item);
     }
 
@@ -147,21 +147,21 @@ public final class StreamOverlay {
         }
     }
 
-    public static void tooltip(class_1799 item, int mouseX, int mouseY) {
+    public static void tooltip(ItemStack item, int mouseX, int mouseY) {
         TextPanels.tooltip(item, mouseX, mouseY);
     }
 
-    public static void itemName(class_1799 item, int alpha, int y) {
+    public static void itemName(ItemStack item, int alpha, int y) {
         TextPanels.itemName(item, alpha, y);
     }
 
     private static boolean hotbarVisible() {
-        class_437 screen = class_310.method_1551().field_1755;
-        return screen == null || screen instanceof class_408;
+        Screen screen = MinecraftClient.getInstance().currentScreen;
+        return screen == null || screen instanceof ChatScreen;
     }
 
-    private static void record(int entry, int x, int y, class_1799 item) {
-        if (entry >= 0 && entry < 42 && (entry != 41 || !item.method_7960())) {
+    private static void record(int entry, int x, int y, ItemStack item) {
+        if (entry >= 0 && entry < 42 && (entry != 41 || !item.isEmpty())) {
             stack[entry] = item;
             guiX[entry] = x;
             guiY[entry] = y;
@@ -181,8 +181,8 @@ public final class StreamOverlay {
 
             for (int slot = 0; slot < 41; slot++) {
                 if ((bits >>> slot & 1L) != 0L) {
-                    class_1799 fake = NoInvLeakModule.fakeFor(slot);
-                    if (!fake.method_7960()) {
+                    ItemStack fake = NoInvLeakModule.fakeFor(slot);
+                    if (!fake.isEmpty()) {
                         int x = guiX[slot] * scale;
                         int y = guiY[slot] * scale;
                         ItemIcons.draw(fakeList, fake, x, y, 16.0F * scale, 1.0F);
@@ -202,15 +202,15 @@ public final class StreamOverlay {
         selectionSeen = false;
         if (NoInvLeakModule.overlayWanted() && usable()) {
             try {
-                class_310 mc = class_310.method_1551();
-                class_1041 win = mc.method_22683();
-                if (win.method_65966()) {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                Window win = mc.getWindow();
+                if (win.hasZeroWidthOrHeight()) {
                     fakeMask = 0L;
                     hideAll();
                 } else {
-                    int scale = win.method_4495();
-                    int windowX = win.method_4499();
-                    int windowY = win.method_4477();
+                    int scale = win.getScaleFactor();
+                    int windowX = win.getX();
+                    int windowY = win.getY();
                     boolean opaque = NoInvLeakModule.opaqueCells();
                     frame = withoutEmpty(frame, opaque && NoInvLeakModule.fillsEmpty());
                     GpuTexture atlas = itemAtlas(mc);
@@ -226,10 +226,10 @@ public final class StreamOverlay {
                     layers(mc, win, frame, scale, windowX, windowY, opaque, selection, hover);
                     TextPanels.update(win, scale, windowX, windowY);
                 }
-            } catch (LinkageError | RuntimeException var11) {
+            } catch (LinkageError | RuntimeException e) {
                 failed = true;
                 fakeMask = 0L;
-                LOGGER.warn("[Anubis] No Inv Leak: stream-only overlay unavailable ({}); items stay hidden", var11.toString());
+                LOGGER.warn("[Anubis] No Inv Leak: stream-only overlay unavailable ({}); items stay hidden", e.toString());
                 release();
             }
 
@@ -248,7 +248,7 @@ public final class StreamOverlay {
         if (RenderSystem.isOnRenderThread()) {
             release();
         } else {
-            class_310.method_1551().execute(StreamOverlay::release);
+            MinecraftClient.getInstance().execute(StreamOverlay::release);
         }
     }
 
@@ -256,7 +256,7 @@ public final class StreamOverlay {
         return slotWindow != null || cursorWindow != null || scratch != null || TextPanels.started();
     }
 
-    private static void layers(class_310 mc, class_1041 win, long frame, int scale, int windowX, int windowY, boolean opaque, boolean selection, int hover) {
+    private static void layers(MinecraftClient mc, Window win, long frame, int scale, int windowX, int windowY, boolean opaque, boolean selection, int hover) {
         long slotBits = frame & 2199023255551L;
         boolean slotsShown = slotBits != 0L || selection;
         if (!slotsShown && (frame >>> 41 & 1L) == 0L) {
@@ -272,11 +272,11 @@ public final class StreamOverlay {
             }
 
             if (slotWindow == null && slotsShown) {
-                slotWindow = new OverlayWindow(win.method_4490());
+                slotWindow = new OverlayWindow(win.getHandle());
             }
 
             if (cursorWindow == null && (frame >>> 41 & 1L) != 0L) {
-                cursorWindow = new OverlayWindow(win.method_4490());
+                cursorWindow = new OverlayWindow(win.getHandle());
             }
 
             boolean layout = slotBits != shownMask
@@ -290,7 +290,7 @@ public final class StreamOverlay {
                 if ((slotBits >>> i & 1L) != 0L) {
                     if (guiX[i] != shownX[i] || guiY[i] != shownY[i]) {
                         layout = true;
-                    } else if (stack[i] != shownStack[i] || stack[i].method_7947() != shownCount[i] || bar(stack[i]) != shownBar[i]) {
+                    } else if (stack[i] != shownStack[i] || stack[i].getCount() != shownCount[i] || bar(stack[i]) != shownBar[i]) {
                         content = true;
                     }
                 }
@@ -361,7 +361,7 @@ public final class StreamOverlay {
             long bits = frame;
 
             for (int i = 0; i < 41; i++) {
-                if ((bits >>> i & 1L) != 0L && stack[i].method_7960()) {
+                if ((bits >>> i & 1L) != 0L && stack[i].isEmpty()) {
                     bits &= ~(1L << i);
                 }
             }
@@ -375,8 +375,8 @@ public final class StreamOverlay {
         TextPanels.hide();
     }
 
-    private static int bar(class_1799 item) {
-        return item.method_31578() ? item.method_31580() << 5 | item.method_31579() : -1;
+    private static int bar(ItemStack item) {
+        return item.isItemBarVisible() ? item.getItemBarColor() << 5 | item.getItemBarStep() : -1;
     }
 
     private static int cellX(int cell, int px) {
@@ -392,13 +392,13 @@ public final class StreamOverlay {
 
         for (int i = 0; i < 42; i++) {
             if ((bits >>> i & 1L) != 0L) {
-                class_1799 item = stack[i];
+                ItemStack item = stack[i];
                 if (item != shownStack[i]) {
                     slotIcon[i] = null;
                 }
 
                 if (slotIcon[i] == null) {
-                    if (!item.method_7960() && look.resolve(item)) {
+                    if (!item.isEmpty() && look.resolve(item)) {
                         int[] icon = (int[])icons.get(look.identity);
                         if (icon != null) {
                             slotIcon[i] = icon;
@@ -409,7 +409,7 @@ public final class StreamOverlay {
                             pendingKey[cell] = Arrays.asList(look.identity.toArray());
                         }
 
-                        look.method_65605();
+                        look.clear();
                     } else {
                         slotIcon[i] = BLANK;
                     }
@@ -444,10 +444,10 @@ public final class StreamOverlay {
         iconPx = px;
     }
 
-    private static GpuTexture itemAtlas(class_310 mc) {
+    private static GpuTexture itemAtlas(MinecraftClient mc) {
         try {
-            return mc.method_72703().method_73025(class_10725.field_64477).method_68004();
-        } catch (RuntimeException var2) {
+            return mc.getAtlasManager().getAtlasTexture(Atlases.ITEMS).getGlTexture();
+        } catch (RuntimeException ignored) {
             return null;
         }
     }
@@ -494,16 +494,16 @@ public final class StreamOverlay {
                 if (!copied.awaitCompletion(1000000000L)) {
                     throw new IllegalStateException("overlay read-back timed out");
                 }
-            } catch (Throwable var24) {
+            } catch (Throwable e) {
                 if (copied != null) {
                     try {
                         copied.close();
-                    } catch (Throwable var23) {
-                        var24.addSuppressed(var23);
+                    } catch (Throwable suppressed) {
+                        e.addSuppressed(suppressed);
                     }
                 }
 
-                throw var24;
+                throw e;
             }
 
             if (copied != null) {
@@ -527,16 +527,16 @@ public final class StreamOverlay {
                     unpackBackground(data, (int)scratchBytes, syncRegion, framed, slotBits, scale);
                     backgroundAt = System.nanoTime();
                 }
-            } catch (Throwable var25) {
+            } catch (Throwable e) {
                 if (view != null) {
                     try {
                         view.close();
-                    } catch (Throwable var22) {
-                        var25.addSuppressed(var22);
+                    } catch (Throwable suppressed) {
+                        e.addSuppressed(suppressed);
                     }
                 }
 
-                throw var25;
+                throw e;
             }
 
             if (view != null) {
@@ -590,16 +590,16 @@ public final class StreamOverlay {
 
                 try {
                     changed = unpackBackground(view.data(), 0, asyncRegion, true, slotBits, scale);
-                } catch (Throwable var12) {
+                } catch (Throwable e) {
                     if (view != null) {
                         try {
                             view.close();
-                        } catch (Throwable var11) {
-                            var12.addSuppressed(var11);
+                        } catch (Throwable suppressed) {
+                            e.addSuppressed(suppressed);
                         }
                     }
 
-                    throw var12;
+                    throw e;
                 }
 
                 if (view != null) {
@@ -622,12 +622,12 @@ public final class StreamOverlay {
     }
 
     private static long frameTextureBytes() {
-        GpuTexture frame = class_310.method_1551().method_1522().method_30277();
+        GpuTexture frame = MinecraftClient.getInstance().getFramebuffer().getColorAttachment();
         return (long)frame.getWidth(0) * frame.getHeight(0) * 4L;
     }
 
     private static boolean region(long slotBits, int scale, int[] out) {
-        class_1041 win = class_310.method_1551().method_22683();
+        Window win = MinecraftClient.getInstance().getWindow();
         int px = 16 * scale;
         int x0 = Integer.MAX_VALUE;
         int y0 = Integer.MAX_VALUE;
@@ -645,8 +645,8 @@ public final class StreamOverlay {
 
         x0 = Math.max(x0, 0);
         y0 = Math.max(y0, 0);
-        x1 = Math.min(x1, win.method_4489());
-        y1 = Math.min(y1, win.method_4506());
+        x1 = Math.min(x1, win.getFramebufferWidth());
+        y1 = Math.min(y1, win.getFramebufferHeight());
         if (x1 > x0 && y1 > y0) {
             out[0] = x0;
             out[1] = y0;
@@ -659,15 +659,15 @@ public final class StreamOverlay {
     }
 
     private static void copyRegion(CommandEncoder encoder, GpuBuffer target, long offset, int[] region) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         encoder.copyTextureToBuffer(
-            mc.method_1522().method_30277(),
+            mc.getFramebuffer().getColorAttachment(),
             target,
             offset,
             NOTHING,
             0,
             region[0],
-            mc.method_22683().method_4506() - region[1] - region[3],
+            mc.getWindow().getFramebufferHeight() - region[1] - region[3],
             region[2],
             region[3]
         );
@@ -795,7 +795,7 @@ public final class StreamOverlay {
                         canvas.blend(icon, px, px, ox, oy, 1);
                     }
 
-                    if (!stack[ixx].method_7960()) {
+                    if (!stack[ixx].isEmpty()) {
                         DigitFont.decorations(canvas, stack[ixx], ox, oy, scale);
                     }
                 }
@@ -808,7 +808,7 @@ public final class StreamOverlay {
                     shownStack[ixxx] = stack[ixxx];
                     shownX[ixxx] = guiX[ixxx];
                     shownY[ixxx] = guiY[ixxx];
-                    shownCount[ixxx] = stack[ixxx].method_7947();
+                    shownCount[ixxx] = stack[ixxx].getCount();
                     shownBar[ixxx] = bar(stack[ixxx]);
                 }
             }
@@ -834,11 +834,11 @@ public final class StreamOverlay {
 
             cursorStack = null;
         } else {
-            class_1799 item = stack[41];
+            ItemStack item = stack[41];
             int px = 16 * scale;
             int screenX = windowX + guiX[41] * scale;
             int screenY = windowY + guiY[41] * scale;
-            boolean same = item == cursorStack && item.method_7947() == cursorCount && bar(item) == cursorBar && scale == cursorScale;
+            boolean same = item == cursorStack && item.getCount() == cursorCount && bar(item) == cursorBar && scale == cursorScale;
             if (same) {
                 if (screenX != cursorX || screenY != cursorY) {
                     cursorWindow.move(screenX, screenY);
@@ -854,7 +854,7 @@ public final class StreamOverlay {
                 DigitFont.decorations(canvas, item, 0, 0, scale);
                 cursorWindow.present(screenX, screenY, size, size);
                 cursorStack = item;
-                cursorCount = item.method_7947();
+                cursorCount = item.getCount();
                 cursorBar = bar(item);
                 cursorScale = scale;
             }

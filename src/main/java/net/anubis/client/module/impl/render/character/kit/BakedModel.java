@@ -23,7 +23,7 @@ public final class BakedModel {
         long start = System.nanoTime();
 
         try {
-            CharacterModel var45;
+            CharacterModel characterModel;
             try (InputStream raw = design.open()) {
                 DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
                 int version = in.readInt() == 1095648072 ? in.readInt() : -1;
@@ -128,7 +128,7 @@ public final class BakedModel {
                 }
 
                 long millis = (System.nanoTime() - start) / 1000000L;
-                var45 = new CharacterModel(
+                characterModel = new CharacterModel(
                     design.id(),
                     design.name(),
                     detail,
@@ -148,9 +148,9 @@ public final class BakedModel {
                 );
             }
 
-            return var45;
-        } catch (IOException var41) {
-            throw new UncheckedIOException(design.name() + ": " + var41.getMessage(), var41);
+            return characterModel;
+        } catch (IOException e) {
+            throw new UncheckedIOException(design.name() + ": " + e.getMessage(), e);
         }
     }
 

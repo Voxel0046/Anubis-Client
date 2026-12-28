@@ -66,7 +66,7 @@ final class ProfileCodes {
         byte[] json;
         try (InputStream in = unpack(Base64.getDecoder().decode(body))) {
             json = in.readNBytes(4194305);
-        } catch (IllegalArgumentException | IOException var10) {
+        } catch (IllegalArgumentException | IOException ignored) {
             throw new ProfileException("That code is damaged or incomplete");
         }
 
@@ -118,7 +118,7 @@ final class ProfileCodes {
             if (parsed.isJsonObject()) {
                 return parsed.getAsJsonObject();
             }
-        } catch (RuntimeException var4) {
+        } catch (RuntimeException ignored) {
             throw new ProfileException(failure);
         }
 

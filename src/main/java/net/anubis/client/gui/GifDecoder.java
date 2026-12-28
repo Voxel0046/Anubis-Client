@@ -438,6 +438,6 @@ final class GifDecoder {
 
     @Environment(EnvType.CLIENT)
     interface Sink {
-        boolean accept(GifDecoder.Frame var1);
+        boolean accept(GifDecoder.Frame frame);
     }
 }

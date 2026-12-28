@@ -4,52 +4,52 @@ import net.anubis.client.config.ThemeStore;
 import net.anubis.client.imgui.ImGuiManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_11908;
-import net.minecraft.class_11909;
-import net.minecraft.class_332;
-import net.minecraft.class_442;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.input.KeyInput;
 
 @Environment(EnvType.CLIENT)
-public final class AnubisTitleScreen extends class_442 {
+public final class AnubisTitleScreen extends TitleScreen {
     private final MainMenuRenderer menu = new MainMenuRenderer(this);
 
     public static boolean enabled() {
         return ThemeStore.get().customMainMenu.get();
     }
 
-    protected void method_25426() {
+    protected void init() {
         ImGuiManager.getInstance().activate(this.menu::render);
     }
 
-    public void method_25393() {
+    public void tick() {
     }
 
-    public boolean method_25404(class_11908 event) {
-        return this.menu.keyPressed(event.comp_4795()) || super.method_25404(event);
+    public boolean keyPressed(KeyInput event) {
+        return this.menu.keyPressed(event.key()) || super.keyPressed(event);
     }
 
-    public boolean method_25402(class_11909 event, boolean doubleClick) {
+    public boolean mouseClicked(Click event, boolean doubleClick) {
         return false;
     }
 
-    public void method_25432() {
-        super.method_25432();
+    public void removed() {
+        super.removed();
         ImGuiManager.getInstance().deactivate();
     }
 
-    public void method_25420(class_332 graphics, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(DrawContext graphics, int mouseX, int mouseY, float partialTick) {
     }
 
-    public void method_25394(class_332 graphics, int mouseX, int mouseY, float partialTick) {
+    public void render(DrawContext graphics, int mouseX, int mouseY, float partialTick) {
         ImGuiManager.getInstance().requestCursor(graphics);
-        graphics.method_73199();
+        graphics.drawDeferredElements();
     }
 
-    public boolean method_25422() {
+    public boolean shouldCloseOnEsc() {
         return false;
     }
 
-    public boolean method_25421() {
+    public boolean shouldPause() {
         return false;
     }
 }

@@ -8,7 +8,7 @@ import net.anubis.client.imgui.ImGuiManager;
 import net.anubis.client.util.NameFilter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 public class MenuFrame {
@@ -194,6 +194,6 @@ public class MenuFrame {
     }
 
     public String displayName() {
-        return NameFilter.apply(class_310.method_1551().method_1548().method_1676());
+        return NameFilter.apply(MinecraftClient.getInstance().getSession().getUsername());
     }
 }

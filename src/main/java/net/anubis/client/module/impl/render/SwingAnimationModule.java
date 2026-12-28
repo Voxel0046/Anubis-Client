@@ -8,13 +8,13 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.combat.CombatTarget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1297;
-import net.minecraft.class_1569;
-import net.minecraft.class_1657;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_4587;
-import net.minecraft.class_7833;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RotationAxis;
 
 @Environment(EnvType.CLIENT)
 public final class SwingAnimationModule extends ClientModule {
@@ -65,8 +65,8 @@ public final class SwingAnimationModule extends ClientModule {
         if (CombatTarget.lastHit(3000L) != null) {
             return true;
         } else {
-            class_1297 looked = class_310.method_1551().field_1692;
-            return (looked instanceof class_1657 || looked instanceof class_1569) && looked.method_5805();
+            Entity looked = MinecraftClient.getInstance().targetedEntity;
+            return (looked instanceof PlayerEntity || looked instanceof Monster) && looked.isAlive();
         }
     }
 
@@ -78,7 +78,7 @@ public final class SwingAnimationModule extends ClientModule {
         return !this.styled ? ticks : Math.max(1, Math.round(ticks / this.tempo.get()));
     }
 
-    public void pose(class_4587 pose, float progress, int side) {
+    public void pose(MatrixStack pose, float progress, int side) {
         if (!(progress <= 0.0F) && !(progress >= 1.0F)) {
             float k = this.intensity.get();
             switch (this.styleIndex) {
@@ -103,57 +103,57 @@ public final class SwingAnimationModule extends ClientModule {
         }
     }
 
-    private static void khopesh(class_4587 pose, float t, int side, float k) {
+    private static void khopesh(MatrixStack pose, float t, int side, float k) {
         float a = crest(t, 0.3F) * k;
-        pose.method_46416(side * -0.3F * a, 0.05F * class_3532.method_15374((float) Math.PI * t) * k, -0.1F * a);
-        pose.method_22907(class_7833.field_40716.rotationDegrees(side * 64.0F * a));
-        pose.method_22907(class_7833.field_40718.rotationDegrees(side * 48.0F * a));
-        pose.method_22907(class_7833.field_40714.rotationDegrees(-14.0F * a));
+        pose.translate(side * -0.3F * a, 0.05F * MathHelper.sin((float) Math.PI * t) * k, -0.1F * a);
+        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 64.0F * a));
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 48.0F * a));
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-14.0F * a));
     }
 
-    private static void ankh(class_4587 pose, float t, int side, float k) {
-        float raise = t < 0.28F ? class_3532.method_15374((float) Math.PI * t / 0.28F) * k : 0.0F;
+    private static void ankh(MatrixStack pose, float t, int side, float k) {
+        float raise = t < 0.28F ? MathHelper.sin((float) Math.PI * t / 0.28F) * k : 0.0F;
         float strike = t <= 0.18F ? 0.0F : crest((t - 0.18F) / 0.82F, 0.28F) * k;
-        pose.method_46416(side * -0.06F * strike, 0.16F * raise - 0.1F * strike, 0.06F * raise - 0.24F * strike);
-        pose.method_22907(class_7833.field_40714.rotationDegrees(30.0F * raise - 105.0F * strike));
-        pose.method_22907(class_7833.field_40718.rotationDegrees(side * 10.0F * strike));
+        pose.translate(side * -0.06F * strike, 0.16F * raise - 0.1F * strike, 0.06F * raise - 0.24F * strike);
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(30.0F * raise - 105.0F * strike));
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 10.0F * strike));
     }
 
-    private static void sickle(class_4587 pose, float t, int side, float k) {
+    private static void sickle(MatrixStack pose, float t, int side, float k) {
         float a = crest(t, 0.42F);
         float hook = a * a * k;
         a *= k;
-        pose.method_46416(side * -0.1F * a, -0.24F * a, -0.06F * a);
-        pose.method_22907(class_7833.field_40718.rotationDegrees(side * -100.0F * a));
-        pose.method_22907(class_7833.field_40716.rotationDegrees(side * 30.0F * hook));
-        pose.method_22907(class_7833.field_40714.rotationDegrees(-25.0F * a));
+        pose.translate(side * -0.1F * a, -0.24F * a, -0.06F * a);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -100.0F * a));
+        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 30.0F * hook));
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-25.0F * a));
     }
 
-    private static void scarab(class_4587 pose, float t, int side, float k) {
+    private static void scarab(MatrixStack pose, float t, int side, float k) {
         float turn = (float) (Math.PI * 2) * t;
-        float cos = class_3532.method_15362(turn);
-        float sin = class_3532.method_15374(turn);
-        float body = class_3532.method_15374((float) Math.PI * t) * k;
+        float cos = MathHelper.cos(turn);
+        float sin = MathHelper.sin(turn);
+        float body = MathHelper.sin((float) Math.PI * t) * k;
         float r = 0.17F * k;
-        pose.method_46416(side * r * 0.6F * (cos - 1.0F), r * sin, -0.12F * body);
-        pose.method_22907(class_7833.field_40718.rotationDegrees(side * 40.0F * sin * k));
-        pose.method_22907(class_7833.field_40714.rotationDegrees(-40.0F * body));
+        pose.translate(side * r * 0.6F * (cos - 1.0F), r * sin, -0.12F * body);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 40.0F * sin * k));
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-40.0F * body));
     }
 
-    private static void horus(class_4587 pose, float t, int side, float k) {
-        float beat = class_3532.method_15374((float) (Math.PI * 2) * t);
+    private static void horus(MatrixStack pose, float t, int side, float k) {
+        float beat = MathHelper.sin((float) (Math.PI * 2) * t);
         float w = beat * beat * (t < 0.5F ? 1.0F : 0.65F) * k;
-        pose.method_46416(side * -0.08F * w, 0.06F * w, -0.1F * w);
-        pose.method_22907(class_7833.field_40716.rotationDegrees(side * 26.0F * w));
-        pose.method_22907(class_7833.field_40714.rotationDegrees(-50.0F * w));
-        pose.method_22907(class_7833.field_40718.rotationDegrees(side * -22.0F * w));
+        pose.translate(side * -0.08F * w, 0.06F * w, -0.1F * w);
+        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 26.0F * w));
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-50.0F * w));
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -22.0F * w));
     }
 
-    private static void sphinx(class_4587 pose, float t, int side, float k) {
-        float a = (0.5F - 0.5F * class_3532.method_15362((float) (Math.PI * 2) * t)) * k;
-        pose.method_46416(0.0F, -0.06F * a, -0.1F * a);
-        pose.method_22907(class_7833.field_40714.rotationDegrees(-24.0F * a));
-        pose.method_22907(class_7833.field_40716.rotationDegrees(side * 10.0F * a));
+    private static void sphinx(MatrixStack pose, float t, int side, float k) {
+        float a = (0.5F - 0.5F * MathHelper.cos((float) (Math.PI * 2) * t)) * k;
+        pose.translate(0.0F, -0.06F * a, -0.1F * a);
+        pose.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-24.0F * a));
+        pose.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 10.0F * a));
     }
 
     private static float crest(float t, float peak) {

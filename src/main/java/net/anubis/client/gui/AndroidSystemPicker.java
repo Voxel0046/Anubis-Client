@@ -45,9 +45,9 @@ public final class AndroidSystemPicker {
     private AndroidSystemPicker() {
     }
 
-    private static native String nativeOpen(String var0, String var1);
+    private static native String nativeOpen(String str, String str2);
 
-    private static native void nativeCancel(String var0);
+    private static native void nativeCancel(String str);
 
     public static synchronized void open() {
         if (AnubisAndroidNative.isAndroidRuntime() && current == null && completed == null) {
@@ -97,16 +97,16 @@ public final class AndroidSystemPicker {
 
                 Thread.sleep(150L);
             }
-        } catch (RuntimeException | LinkageError | IOException var22) {
-            result = new AndroidSystemPicker.Result("error", null, safeMessage(var22.getMessage()));
-        } catch (InterruptedException var23) {
+        } catch (RuntimeException | LinkageError | IOException e) {
+            result = new AndroidSystemPicker.Result("error", null, safeMessage(e.getMessage()));
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
             result = new AndroidSystemPicker.Result("cancel", null, null);
         } finally {
             if (opened && directory != null) {
                 try {
                     nativeCancel(directory.toString());
-                } catch (LinkageError | RuntimeException var20) {
+                } catch (LinkageError | RuntimeException ignored) {
                 }
             }
 
@@ -343,9 +343,9 @@ public final class AndroidSystemPicker {
                                 runtimeDirectory = directory;
                                 return directory;
                             }
-                        } catch (SecurityException | IOException var8) {
+                        } catch (SecurityException | IOException suppressed) {
                             cleanup(directory);
-                            failure.addSuppressed(var8);
+                            failure.addSuppressed(suppressed);
                         }
                     }
                 }
@@ -387,12 +387,12 @@ public final class AndroidSystemPicker {
                         Files.deleteIfExists(entry);
                     }
                 }
-            } catch (SecurityException | IOException var7) {
+            } catch (SecurityException | IOException ignored) {
             }
 
             try {
                 Files.deleteIfExists(directory);
-            } catch (SecurityException | IOException var4) {
+            } catch (SecurityException | IOException ignored) {
             }
         }
     }

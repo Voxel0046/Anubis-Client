@@ -72,8 +72,8 @@ final class MenuTextures {
                         texture = upload(p.argb(), p.width(), p.height());
                     }
                 }
-            } catch (Exception var10) {
-                LOGGER.warn("[Anubis] Failed to load menu image {}", key, var10);
+            } catch (Exception e) {
+                LOGGER.warn("[Anubis] Failed to load menu image {}", key, e);
             }
 
             TEXTURES.put(key, texture);
@@ -169,73 +169,42 @@ final class MenuTextures {
         ByteBuffer rgba = null;
         ByteBuffer reduced = null;
 
-        try {
-            MemoryStack stack = MemoryStack.stackPush();
-
-            Object var25;
-            label192: {
-                MenuTextures.Pixels var27;
-                try {
-                    file = MemoryUtil.memAlloc(bytes.length);
-                    file.put(bytes).flip();
-                    IntBuffer w = stack.mallocInt(1);
-                    IntBuffer h = stack.mallocInt(1);
-                    IntBuffer channels = stack.mallocInt(1);
-                    rgba = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
-                    if (rgba == null) {
-                        LOGGER.warn("[Anubis] Can't decode {}: {}", name, STBImage.stbi_failure_reason());
-                        var25 = null;
-                        break label192;
-                    }
-
-                    int width = w.get(0);
-                    int height = h.get(0);
-                    if (optimized) {
-                        int[] size = ImageDownsampler.dimensions(width, height, 1536);
-                        if (width != size[0] || height != size[1]) {
-                            reduced = MemoryUtil.memAlloc(size[0] * size[1] * 4);
-                            ImageDownsampler.rgba(rgba, width, height, reduced, size[0], size[1]);
-                            width = size[0];
-                            height = size[1];
-                        }
-                    }
-
-                    ByteBuffer pixels = reduced == null ? rgba : reduced;
-                    int[] argb = new int[width * height];
-
-                    for (int i = 0; i < argb.length; i++) {
-                        int r = pixels.get(i * 4) & 255;
-                        int g = pixels.get(i * 4 + 1) & 255;
-                        int b = pixels.get(i * 4 + 2) & 255;
-                        int a = pixels.get(i * 4 + 3) & 255;
-                        argb[i] = a << 24 | r << 16 | g << 8 | b;
-                    }
-
-                    var27 = new MenuTextures.Pixels(width, height, argb);
-                } catch (Throwable var23) {
-                    if (stack != null) {
-                        try {
-                            stack.close();
-                        } catch (Throwable var22) {
-                            var23.addSuppressed(var22);
-                        }
-                    }
-
-                    throw var23;
-                }
-
-                if (stack != null) {
-                    stack.close();
-                }
-
-                return var27;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            file = MemoryUtil.memAlloc(bytes.length);
+            file.put(bytes).flip();
+            IntBuffer w = stack.mallocInt(1);
+            IntBuffer h = stack.mallocInt(1);
+            IntBuffer channels = stack.mallocInt(1);
+            rgba = STBImage.stbi_load_from_memory(file, w, h, channels, 4);
+            if (rgba == null) {
+                LOGGER.warn("[Anubis] Can't decode {}: {}", name, STBImage.stbi_failure_reason());
+                return null;
             }
 
-            if (stack != null) {
-                stack.close();
+            int width = w.get(0);
+            int height = h.get(0);
+            if (optimized) {
+                int[] size = ImageDownsampler.dimensions(width, height, 1536);
+                if (width != size[0] || height != size[1]) {
+                    reduced = MemoryUtil.memAlloc(size[0] * size[1] * 4);
+                    ImageDownsampler.rgba(rgba, width, height, reduced, size[0], size[1]);
+                    width = size[0];
+                    height = size[1];
+                }
             }
 
-            return (MenuTextures.Pixels)var25;
+            ByteBuffer pixels = reduced == null ? rgba : reduced;
+            int[] argb = new int[width * height];
+
+            for (int i = 0; i < argb.length; i++) {
+                int r = pixels.get(i * 4) & 255;
+                int g = pixels.get(i * 4 + 1) & 255;
+                int b = pixels.get(i * 4 + 2) & 255;
+                int a = pixels.get(i * 4 + 3) & 255;
+                argb[i] = a << 24 | r << 16 | g << 8 | b;
+            }
+
+            return new MenuTextures.Pixels(width, height, argb);
         } finally {
             if (reduced != null) {
                 MemoryUtil.memFree(reduced);
@@ -254,19 +223,19 @@ final class MenuTextures {
     private static ThemeImages.Texture upload(int[] argb, int width, int height) {
         ByteBuffer buffer = MemoryUtil.memAlloc(argb.length * 4);
 
-        ThemeImages.Texture var11;
+        ThemeImages.Texture texture2;
         try {
             for (int c : argb) {
                 buffer.put((byte)(c >> 16)).put((byte)(c >> 8)).put((byte)c).put((byte)(c >>> 24));
             }
 
             buffer.flip();
-            var11 = ThemeImages.fromPixels(buffer, width, height, false);
+            texture2 = ThemeImages.fromPixels(buffer, width, height, false);
         } finally {
             MemoryUtil.memFree(buffer);
         }
 
-        return var11;
+        return texture2;
     }
 
     static {

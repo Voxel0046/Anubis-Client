@@ -2,7 +2,7 @@ package net.anubis.client.module.impl.misc.noinvleak;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1799;
+import net.minecraft.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 final class DigitFont {
@@ -24,14 +24,14 @@ final class DigitFont {
     private DigitFont() {
     }
 
-    static void decorations(DigitFont.Sink sink, class_1799 item, int ox, int oy, int scale) {
-        if (item.method_31578()) {
+    static void decorations(DigitFont.Sink sink, ItemStack item, int ox, int oy, int scale) {
+        if (item.isItemBarVisible()) {
             sink.rect(ox + 2 * scale, oy + 13 * scale, 13 * scale, 2 * scale, -16777216);
-            sink.rect(ox + 2 * scale, oy + 13 * scale, item.method_31579() * scale, scale, 0xFF000000 | item.method_31580());
+            sink.rect(ox + 2 * scale, oy + 13 * scale, item.getItemBarStep() * scale, scale, 0xFF000000 | item.getItemBarColor());
         }
 
-        if (item.method_7947() != 1) {
-            count(sink, item.method_7947(), ox, oy, scale);
+        if (item.getCount() != 1) {
+            count(sink, item.getCount(), ox, oy, scale);
         }
     }
 
@@ -72,6 +72,6 @@ final class DigitFont {
 
     @Environment(EnvType.CLIENT)
     interface Sink {
-        void rect(int var1, int var2, int var3, int var4, int var5);
+        void rect(int val, int val2, int val3, int val4, int val5);
     }
 }

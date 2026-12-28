@@ -35,10 +35,10 @@ public final class EventBus {
                 } else {
                     return (EventType<?>)f.get(null);
                 }
-            } catch (NoSuchFieldException var3) {
-                throw new IllegalArgumentException("Event class " + eventClass.getName() + " must declare 'public static final EventType<...> TYPE'.", var3);
-            } catch (IllegalAccessException var4) {
-                throw new IllegalArgumentException("Cannot access " + eventClass.getName() + ".TYPE", var4);
+            } catch (NoSuchFieldException e) {
+                throw new IllegalArgumentException("Event class " + eventClass.getName() + " must declare 'public static final EventType<...> TYPE'.", e);
+            } catch (IllegalAccessException e) {
+                throw new IllegalArgumentException("Cannot access " + eventClass.getName() + ".TYPE", e);
             }
         }
     };
@@ -66,11 +66,11 @@ public final class EventBus {
 
                 try {
                     task.run();
-                } catch (RuntimeException var11) {
+                } catch (RuntimeException e) {
                     long count = ++this.failedTasks;
                     if (count <= 4L || count % 256L == 0L) {
                         System.err.println("[AnubisEventBus] Async task failed (#" + count + ")");
-                        var11.printStackTrace();
+                        e.printStackTrace();
                     }
                 }
             }
@@ -110,9 +110,9 @@ public final class EventBus {
                 for (EventBus.RegistrationEntry<?> entry : entries) {
                     try {
                         entry.unregister();
-                    } catch (Error | RuntimeException var8) {
-                        if (failure != var8) {
-                            failure.addSuppressed(var8);
+                    } catch (Error | RuntimeException e) {
+                        if (failure != e) {
+                            failure.addSuppressed(e);
                         }
                     }
                 }
@@ -142,8 +142,8 @@ public final class EventBus {
             if (listener == null) {
                 try {
                     listener = castListener((Listener)spec.listenerFactory().invokeExact((Object)subscriber));
-                } catch (Throwable var7) {
-                    throw new RuntimeException("Failed to bind listener for " + subscriber.getClass().getName(), var7);
+                } catch (Throwable e) {
+                    throw new RuntimeException("Failed to bind listener for " + subscriber.getClass().getName(), e);
                 }
             }
 

@@ -25,7 +25,7 @@ public abstract class CharacterDesign {
         return this.name;
     }
 
-    protected abstract void define(Rig var1);
+    protected abstract void define(Rig rig2);
 
     public final Rig rig() {
         Rig rig = new Rig();

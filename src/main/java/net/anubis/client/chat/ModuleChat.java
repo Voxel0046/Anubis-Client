@@ -5,9 +5,9 @@ import net.anubis.client.gui.ToggleToasts;
 import net.anubis.client.module.ClientModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2561;
-import net.minecraft.class_310;
-import net.minecraft.class_5250;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
 
 @Environment(EnvType.CLIENT)
 public final class ModuleChat {
@@ -27,7 +27,7 @@ public final class ModuleChat {
         return new ModuleChat.Body();
     }
 
-    public static void send(ClientModule module, class_2561 body) {
+    public static void send(ClientModule module, Text body) {
         onClientThread(() -> {
             if (module.notificationsOn()) {
                 addLine(module, body);
@@ -40,15 +40,15 @@ public final class ModuleChat {
     }
 
     public static void send(ClientModule module, String text) {
-        send(module, class_2561.method_43470(text));
+        send(module, Text.literal(text));
     }
 
     public static void actionBar(ClientModule module, ModuleChat.Body body) {
-        class_2561 built = body.build();
+        Text built = body.build();
         onClientThread(() -> {
-            class_310 mc = class_310.method_1551();
-            if (module.notificationsOn() && mc.field_1705 != null) {
-                mc.field_1705.method_1758(line(module, built), false);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (module.notificationsOn() && mc.inGameHud != null) {
+                mc.inGameHud.setOverlayMessage(line(module, built), false);
             }
         });
     }
@@ -57,26 +57,26 @@ public final class ModuleChat {
         ToggleToasts.show(module, module.isEnabled());
     }
 
-    private static void addLine(ClientModule module, class_2561 body) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1705 != null) {
-            mc.field_1705.method_1743().method_1812(line(module, body));
+    private static void addLine(ClientModule module, Text body) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.inGameHud != null) {
+            mc.inGameHud.getChatHud().addMessage(line(module, body));
         }
     }
 
-    private static class_5250 line(ClientModule module, class_2561 body) {
-        return class_2561.method_43473()
-            .method_10852(class_2561.method_43470("[").method_54663(5592405))
-            .method_10852(class_2561.method_43470("Anubis Client").method_54663(ThemeStore.get().accent.rgb()))
-            .method_10852(class_2561.method_43470("] ").method_54663(5592405))
-            .method_10852(class_2561.method_43470(module.name()).method_54663(16777215))
-            .method_10852(class_2561.method_43470(" : ").method_54663(5592405))
-            .method_10852(class_2561.method_43473().method_54663(11184810).method_10852(body));
+    private static MutableText line(ClientModule module, Text body) {
+        return Text.empty()
+            .append(Text.literal("[").withColor(5592405))
+            .append(Text.literal("Anubis Client").withColor(ThemeStore.get().accent.rgb()))
+            .append(Text.literal("] ").withColor(5592405))
+            .append(Text.literal(module.name()).withColor(16777215))
+            .append(Text.literal(" : ").withColor(5592405))
+            .append(Text.empty().withColor(11184810).append(body));
     }
 
     private static void onClientThread(Runnable task) {
-        class_310 mc = class_310.method_1551();
-        if (mc.method_18854()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.isOnThread()) {
             task.run();
         } else {
             mc.execute(task);
@@ -85,13 +85,13 @@ public final class ModuleChat {
 
     @Environment(EnvType.CLIENT)
     public static final class Body {
-        private final class_5250 root = class_2561.method_43473().method_54663(11184810);
+        private final MutableText root = Text.empty().withColor(11184810);
 
         private Body() {
         }
 
         public ModuleChat.Body text(String text) {
-            this.root.method_10852(class_2561.method_43470(text));
+            this.root.append(Text.literal(text));
             return this;
         }
 
@@ -119,17 +119,17 @@ public final class ModuleChat {
             return this.part(x + ", " + y + ", " + z, 5636095);
         }
 
-        public ModuleChat.Body append(class_2561 component) {
-            this.root.method_10852(component);
+        public ModuleChat.Body append(Text component) {
+            this.root.append(component);
             return this;
         }
 
-        public class_2561 build() {
-            return this.root.method_27661();
+        public Text build() {
+            return this.root.copy();
         }
 
         private ModuleChat.Body part(String text, int rgb) {
-            this.root.method_10852(class_2561.method_43470(text).method_54663(rgb));
+            this.root.append(Text.literal(text).withColor(rgb));
             return this;
         }
     }

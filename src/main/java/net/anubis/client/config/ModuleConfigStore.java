@@ -86,8 +86,8 @@ public final class ModuleConfigStore {
                         Files.copy(path, backup);
                     }
                 }
-            } catch (RuntimeException | IOException var8) {
-                LOGGER.warn("[Anubis] Failed to load module config; preserving the file", var8);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to load module config; preserving the file", e);
                 this.orphanModules.clear();
                 this.pendingEnabled.clear();
                 this.readOnly = true;
@@ -136,13 +136,13 @@ public final class ModuleConfigStore {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var10) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
 
                 this.savedRevision = revision;
-            } catch (IOException var12) {
-                LOGGER.warn("[Anubis] Failed to save module config", var12);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save module config", e);
             }
         }
     }
@@ -274,7 +274,7 @@ public final class ModuleConfigStore {
             try {
                 int version = root.has("version") ? root.get("version").getAsInt() : 0;
                 return version > 3 ? -1 : version;
-            } catch (RuntimeException var2) {
+            } catch (RuntimeException ignored) {
                 return -1;
             }
         } else {
@@ -377,7 +377,7 @@ public final class ModuleConfigStore {
         if (value != null && value.isJsonPrimitive()) {
             try {
                 return value.getAsBoolean();
-            } catch (RuntimeException var4) {
+            } catch (RuntimeException ignored) {
                 return false;
             }
         } else {
@@ -390,7 +390,7 @@ public final class ModuleConfigStore {
         if (value != null && value.isJsonPrimitive()) {
             try {
                 return value.getAsInt();
-            } catch (RuntimeException var5) {
+            } catch (RuntimeException ignored) {
                 return fallback;
             }
         } else {
@@ -496,14 +496,14 @@ public final class ModuleConfigStore {
                 if (key == -1 || ModuleKeybinds.isBindable(key)) {
                     module.setKeybind(key);
                 }
-            } catch (RuntimeException var9) {
+            } catch (RuntimeException ignored) {
             }
         }
 
         if (entry.has("holdMode") && entry.get("holdMode").isJsonPrimitive()) {
             try {
                 module.setHoldMode(entry.get("holdMode").getAsBoolean());
-            } catch (RuntimeException var8) {
+            } catch (RuntimeException ignored) {
             }
         }
 
@@ -525,7 +525,7 @@ public final class ModuleConfigStore {
             boolean enabled;
             try {
                 enabled = entry.get("enabled").getAsBoolean();
-            } catch (RuntimeException var7) {
+            } catch (RuntimeException ignored) {
                 return;
             }
 
@@ -547,15 +547,15 @@ public final class ModuleConfigStore {
             if (entry.has("settingsVersion") && entry.get("settingsVersion").isJsonPrimitive()) {
                 try {
                     saved = entry.get("settingsVersion").getAsInt();
-                } catch (RuntimeException var6) {
+                } catch (RuntimeException ignored) {
                 }
             }
 
             if (saved < current) {
                 try {
                     module.migrateSettings(saved);
-                } catch (RuntimeException var5) {
-                    LOGGER.warn("[Anubis] Failed to migrate settings of '{}' from version {}", new Object[]{module.id(), saved, var5});
+                } catch (RuntimeException e) {
+                    LOGGER.warn("[Anubis] Failed to migrate settings of '{}' from version {}", new Object[]{module.id(), saved, e});
                 }
             }
         }

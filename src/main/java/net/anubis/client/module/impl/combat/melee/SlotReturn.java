@@ -4,9 +4,9 @@ import net.anubis.client.module.CombatMacroLock;
 import net.anubis.client.module.impl.combat.AutoInvTotemModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1661;
-import net.minecraft.class_310;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
 
 @Environment(EnvType.CLIENT)
 public final class SlotReturn {
@@ -19,17 +19,17 @@ public final class SlotReturn {
         this.owner = owner;
     }
 
-    public boolean take(class_746 player, int slot) {
-        class_1661 inventory = player.method_31548();
-        if (inventory.method_67532() == slot && !this.holding()) {
+    public boolean take(ClientPlayerEntity player, int slot) {
+        PlayerInventory inventory = player.getInventory();
+        if (inventory.getSelectedSlot() == slot && !this.holding()) {
             return true;
-        } else if (class_1661.method_7380(slot) && !AutoInvTotemModule.wantsHotbar() && CombatMacroLock.tryAcquire(this.owner)) {
+        } else if (PlayerInventory.isValidHotbarIndex(slot) && !AutoInvTotemModule.wantsHotbar() && CombatMacroLock.tryAcquire(this.owner)) {
             if (!this.holding()) {
-                this.previous = inventory.method_67532();
+                this.previous = inventory.getSelectedSlot();
             }
 
             this.taken = slot;
-            inventory.method_61496(slot);
+            inventory.setSelectedSlot(slot);
             return true;
         } else {
             return false;
@@ -40,28 +40,28 @@ public final class SlotReturn {
         return this.taken != -1;
     }
 
-    public void tick(class_310 mc, boolean back) {
+    public void tick(MinecraftClient mc, boolean back) {
         if (this.holding()) {
-            class_746 player = mc.field_1724;
+            ClientPlayerEntity player = mc.player;
             if (player == null) {
                 this.finish(null, false);
             } else if (AutoInvTotemModule.wantsHotbar()) {
                 CombatMacroLock.release(this.owner);
-            } else if (mc.field_1755 == null && !MeleeAttacks.actedThisTick(player)) {
+            } else if (mc.currentScreen == null && !MeleeAttacks.actedThisTick(player)) {
                 this.finish(player, back);
             }
         }
     }
 
-    public void drop(class_310 mc, boolean back) {
+    public void drop(MinecraftClient mc, boolean back) {
         if (this.holding()) {
-            this.finish(mc.field_1724, back);
+            this.finish(mc.player, back);
         }
     }
 
-    private void finish(class_746 player, boolean back) {
-        if (back && player != null && player.method_31548().method_67532() == this.taken && this.previous != this.taken) {
-            player.method_31548().method_61496(this.previous);
+    private void finish(ClientPlayerEntity player, boolean back) {
+        if (back && player != null && player.getInventory().getSelectedSlot() == this.taken && this.previous != this.taken) {
+            player.getInventory().setSelectedSlot(this.previous);
         }
 
         CombatMacroLock.release(this.owner);

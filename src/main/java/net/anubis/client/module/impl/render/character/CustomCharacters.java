@@ -52,7 +52,7 @@ final class CustomCharacters {
                     files.add(file);
                 }
             }
-        } catch (IOException var11) {
+        } catch (IOException ignored) {
             return List.of();
         }
 
@@ -69,8 +69,8 @@ final class CustomCharacters {
                 String id = "custom_" + slug(name) + "_" + Integer.toHexString(stamp.hashCode());
                 ids.add(id);
                 out.add(new BakedDesign(id, name, () -> open(filex, id)));
-            } catch (IOException var9) {
-                LOGGER.warn("[Anubis] Skipping custom character {}: {}", filex, var9.toString());
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Skipping custom character {}: {}", filex, e.toString());
             }
         }
 
@@ -91,7 +91,7 @@ final class CustomCharacters {
                     Files.deleteIfExists(file);
                 }
             }
-        } catch (IOException var7) {
+        } catch (IOException ignored) {
         }
     }
 
@@ -122,7 +122,7 @@ final class CustomCharacters {
     private static ImageDecoder.Picture decode(byte[] data) throws IOException {
         ByteBuffer encoded = MemoryUtil.memAlloc(data.length);
 
-        ImageDecoder.Picture var29;
+        ImageDecoder.Picture picture;
         try {
             MemoryStack stack = MemoryStack.stackPush();
 
@@ -153,20 +153,20 @@ final class CustomCharacters {
                         argb[i] = a << 24 | r << 16 | g << 8 | b;
                     }
 
-                    var29 = new ImageDecoder.Picture(width, height, argb);
+                    picture = new ImageDecoder.Picture(width, height, argb);
                 } finally {
                     STBImage.stbi_image_free(rgba);
                 }
-            } catch (Throwable var27) {
+            } catch (Throwable e) {
                 if (stack != null) {
                     try {
                         stack.close();
-                    } catch (Throwable var25) {
-                        var27.addSuppressed(var25);
+                    } catch (Throwable suppressed) {
+                        e.addSuppressed(suppressed);
                     }
                 }
 
-                throw var27;
+                throw e;
             }
 
             if (stack != null) {
@@ -176,6 +176,6 @@ final class CustomCharacters {
             MemoryUtil.memFree(encoded);
         }
 
-        return var29;
+        return picture;
     }
 }

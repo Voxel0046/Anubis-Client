@@ -97,13 +97,13 @@ public final class MediaSession {
                 this.lastError = null;
                 return this.read();
             }
-        } catch (WinRt.WinRtException var2) {
-            return this.fail(var2.getMessage());
-        } catch (LinkageError var3) {
+        } catch (WinRt.WinRtException e) {
+            return this.fail(e.getMessage());
+        } catch (LinkageError e) {
             this.unsupported = true;
-            return this.fail("WinRT unavailable: " + var3);
-        } catch (RuntimeException var4) {
-            return this.fail(var4.toString());
+            return this.fail("WinRT unavailable: " + e);
+        } catch (RuntimeException e) {
+            return this.fail(e.toString());
         }
     }
 
@@ -176,24 +176,24 @@ public final class MediaSession {
     }
 
     private Pointer requestManager() {
-        Pointer var4;
+        Pointer pointer;
         try (WinRt.Refs refs = new WinRt.Refs()) {
             Pointer statics;
             try {
                 statics = refs.add(WinRt.activationFactory("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager", IID_MANAGER_STATICS));
-            } catch (WinRt.WinRtException var6) {
-                if (var6.hresult == -2147221164 || var6.hresult == -2147467262) {
+            } catch (WinRt.WinRtException e) {
+                if (e.hresult == -2147221164 || e.hresult == -2147467262) {
                     this.unsupported = true;
                 }
 
-                throw var6;
+                throw e;
             }
 
             Pointer operation = refs.add(WinRt.callForObject(statics, 6, "RequestAsync"));
-            var4 = WinRt.awaitObject(operation, 3000L, "RequestAsync");
+            pointer = WinRt.awaitObject(operation, 3000L, "RequestAsync");
         }
 
-        return var4;
+        return pointer;
     }
 
     private void dispose() {
@@ -205,7 +205,7 @@ public final class MediaSession {
         try {
             WinRt.release(oldManager);
             WinRt.release(oldFactory);
-        } catch (RuntimeException | LinkageError var5) {
+        } catch (RuntimeException | LinkageError ignored) {
         }
 
         this.forgetTrack();
@@ -214,7 +214,7 @@ public final class MediaSession {
 
             try {
                 WinRt.uninitialize();
-            } catch (RuntimeException | LinkageError var4) {
+            } catch (RuntimeException | LinkageError ignored) {
             }
         }
     }
@@ -230,12 +230,12 @@ public final class MediaSession {
 
         try {
             WinRt.release(oldManager);
-        } catch (RuntimeException | LinkageError var3) {
+        } catch (RuntimeException | LinkageError ignored) {
         }
     }
 
     private MediaSession.Snapshot read() {
-        MediaSession.Snapshot var41;
+        MediaSession.Snapshot snapshot;
         try (WinRt.Refs refs = new WinRt.Refs()) {
             Pointer session = this.findSession(refs);
             if (session == null) {
@@ -329,12 +329,12 @@ public final class MediaSession {
                 positionMs = Math.min(positionMs, durationMs);
             }
 
-            var41 = new MediaSession.Snapshot(
+            snapshot = new MediaSession.Snapshot(
                 title, artist, album, durationMs, positionMs, now, state, rate, this.thumbnail, this.thumbnailType, this.thumbnailVersion
             );
         }
 
-        return var41;
+        return snapshot;
     }
 
     private Pointer findSession(WinRt.Refs refs) {
@@ -371,9 +371,9 @@ public final class MediaSession {
     private Pointer managerCall(int slot, String step) {
         try {
             return WinRt.callForObject(this.manager, slot, step);
-        } catch (WinRt.WinRtException var4) {
+        } catch (WinRt.WinRtException e) {
             this.dropManager();
-            throw var4;
+            throw e;
         }
     }
 
@@ -395,7 +395,7 @@ public final class MediaSession {
 
     private MediaSession.Thumbnail readThumbnail(Pointer properties) {
         try {
-            MediaSession.Thumbnail var30;
+            MediaSession.Thumbnail thumbnail2;
             try (WinRt.Refs refs = new WinRt.Refs()) {
                 Pointer reference = refs.add(WinRt.callForObject(properties, 15, "Thumbnail"));
                 if (reference == null) {
@@ -457,12 +457,12 @@ public final class MediaSession {
                     return null;
                 }
 
-                var30 = new MediaSession.Thumbnail(out.toByteArray(), type);
+                thumbnail2 = new MediaSession.Thumbnail(out.toByteArray(), type);
             }
 
-            return var30;
-        } catch (WinRt.WinRtException var25) {
-            this.lastError = "album art: " + var25.getMessage();
+            return thumbnail2;
+        } catch (WinRt.WinRtException e) {
+            this.lastError = "album art: " + e.getMessage();
             return null;
         }
     }
@@ -481,7 +481,7 @@ public final class MediaSession {
                 return false;
             }
 
-            boolean var8;
+            boolean flag;
             try (WinRt.Refs refs = new WinRt.Refs()) {
                 Pointer session = this.findSession(refs);
                 if (session == null) {
@@ -491,17 +491,17 @@ public final class MediaSession {
                 Pointer operation = refs.add(WinRt.callForObject(session, slot, step, args));
                 boolean accepted = WinRt.awaitBoolean(operation, 1000L, step);
                 this.lastError = null;
-                var8 = accepted;
+                flag = accepted;
             }
 
-            return var8;
-        } catch (WinRt.WinRtException var11) {
-            this.fail(var11.getMessage());
-        } catch (LinkageError var12) {
+            return flag;
+        } catch (WinRt.WinRtException e) {
+            this.fail(e.getMessage());
+        } catch (LinkageError e) {
             this.unsupported = true;
-            this.fail("WinRT unavailable: " + var12);
-        } catch (RuntimeException var13) {
-            this.fail(var13.toString());
+            this.fail("WinRT unavailable: " + e);
+        } catch (RuntimeException e) {
+            this.fail(e.toString());
         }
 
         return false;

@@ -16,7 +16,7 @@ import net.anubis.client.config.ProfileException;
 import net.anubis.client.imgui.ImGuiManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 final class ProfileList {
@@ -340,8 +340,8 @@ final class ProfileList {
         try {
             Set<ConfigProfiles.Part> applied = profiles.load(profile.name());
             this.messages.accept("Loaded " + profile.name() + " (" + partList(applied) + ")", false);
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -349,8 +349,8 @@ final class ProfileList {
         try {
             Set<ConfigProfiles.Part> saved = profiles.save(profile.name());
             this.messages.accept("Saved your current " + partList(saved) + " to " + profile.name(), false);
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -364,8 +364,8 @@ final class ProfileList {
             this.expanded = key(renamed);
             this.renameInput.set(renamed);
             this.messages.accept("Renamed " + profile.name() + " to " + renamed, false);
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -376,8 +376,8 @@ final class ProfileList {
                 .accept(
                     included ? "Saved your current " + part.label + " into " + profile.name() : part.label + " is no longer part of " + profile.name(), false
                 );
-        } catch (ProfileException var6) {
-            this.messages.accept(var6.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -386,8 +386,8 @@ final class ProfileList {
             String added = profiles.addServer(profile.name(), this.serverInput.get());
             this.serverInput.set("");
             this.messages.accept(profile.name() + " now loads when you join " + added, false);
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
 
         this.focusServer = true;
@@ -397,8 +397,8 @@ final class ProfileList {
         try {
             profiles.removeServer(profile.name(), server);
             this.messages.accept(profile.name() + " no longer loads on " + server, false);
-        } catch (ProfileException var5) {
-            this.messages.accept(var5.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -414,8 +414,8 @@ final class ProfileList {
                 try {
                     ConfigProfiles.getInstance().exportTo(name, target);
                     this.messages.accept("Exported " + name + " to " + target.getFileName(), false);
-                } catch (ProfileException var6) {
-                    this.messages.accept(var6.getMessage(), true);
+                } catch (ProfileException e) {
+                    this.messages.accept(e.getMessage(), true);
                 }
             });
         }
@@ -424,14 +424,14 @@ final class ProfileList {
     private void copyCode(ConfigProfiles profiles, ConfigProfiles.Profile profile) {
         try {
             String code = profiles.shareCode(profile.name());
-            class_310.method_1551().field_1774.method_1455(code);
+            MinecraftClient.getInstance().keyboard.setClipboard(code);
             this.messages
                 .accept(
                     code.length() > 2000 ? "Copied, but it is too long for Discord. Send the file instead" : "Share code for " + profile.name() + " copied",
                     false
                 );
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 
@@ -443,8 +443,8 @@ final class ProfileList {
             }
 
             this.messages.accept("Deleted " + profile.name(), false);
-        } catch (ProfileException var4) {
-            this.messages.accept(var4.getMessage(), true);
+        } catch (ProfileException e) {
+            this.messages.accept(e.getMessage(), true);
         }
     }
 

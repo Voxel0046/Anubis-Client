@@ -14,13 +14,13 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1011;
-import net.minecraft.class_1044;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_3298;
-import net.minecraft.class_918;
-import net.minecraft.class_9848;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.item.ItemRenderer;
+import net.minecraft.client.texture.AbstractTexture;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.resource.Resource;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,8 +37,8 @@ public final class CustomGlintModule extends ClientModule {
     private final NumberSetting intensity = this.addSetting("intensity", new NumberSetting("Intensity", 1.0F, 0.05F, 1.0F).step(0.05F));
     private final NumberSetting speed = this.addSetting("speed", new NumberSetting("Speed", 1.0F, 0.1F, 4.0F).step(0.1F));
     private final NumberSetting patternSize = this.addSetting("pattern-size", new NumberSetting("Pattern Size", 1.0F, 0.25F, 4.0F).step(0.25F));
-    private final CustomGlintModule.GlintTexture items = new CustomGlintModule.GlintTexture(class_918.field_43087);
-    private final CustomGlintModule.GlintTexture armor = new CustomGlintModule.GlintTexture(class_918.field_43086);
+    private final CustomGlintModule.GlintTexture items = new CustomGlintModule.GlintTexture(ItemRenderer.ITEM_ENCHANTMENT_GLINT);
+    private final CustomGlintModule.GlintTexture armor = new CustomGlintModule.GlintTexture(ItemRenderer.ENTITY_ENCHANTMENT_GLINT);
     private double glintClock = Double.NaN;
     private long glintClockReal;
 
@@ -59,8 +59,8 @@ public final class CustomGlintModule extends ClientModule {
     @Override
     protected void onDisable() {
         active = null;
-        class_310 mc = class_310.method_1551();
-        if (mc.method_18854()) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.isOnThread()) {
             this.restore();
         } else {
             mc.execute(() -> {
@@ -87,8 +87,8 @@ public final class CustomGlintModule extends ClientModule {
     }
 
     private void refresh() {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 != null && mc.method_18506() == null && RenderSystem.tryGetDevice() != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null && mc.getOverlay() == null && RenderSystem.tryGetDevice() != null) {
             int itemRgb = this.colorMode.is("Accent") ? CosmeticAccent.argb() & 16777215 : this.itemColor.rgb();
             int armorRgb = this.colorMode.is("Custom") && this.separateArmor.get() ? this.armorColor.rgb() : itemRgb;
             float strength = this.intensity.get();
@@ -98,14 +98,14 @@ public final class CustomGlintModule extends ClientModule {
     }
 
     private void restore() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         this.items.restore(mc);
         this.armor.restore(mc);
     }
 
     @Environment(EnvType.CLIENT)
     private static final class GlintTexture {
-        private final class_2960 id;
+        private final Identifier id;
         private int width;
         private int height;
         private int[] original;
@@ -114,11 +114,11 @@ public final class CustomGlintModule extends ClientModule {
         private long writtenKey;
         private GpuTexture unusable;
 
-        GlintTexture(class_2960 id) {
+        GlintTexture(Identifier id) {
             this.id = id;
         }
 
-        void tint(class_310 mc, int rgb, float intensity) {
+        void tint(MinecraftClient mc, int rgb, float intensity) {
             GpuTexture gpu = this.gpuTexture(mc);
             if (gpu != null && !gpu.isClosed() && gpu != this.unusable) {
                 long key = (long)(rgb & 16777215) << 8 | Math.round(intensity * 255.0F);
@@ -141,7 +141,7 @@ public final class CustomGlintModule extends ClientModule {
             }
         }
 
-        void restore(class_310 mc) {
+        void restore(MinecraftClient mc) {
             GpuTexture gpu = this.written != null ? this.gpuTexture(mc) : null;
             if (gpu != null && gpu == this.written && !gpu.isClosed() && this.original != null) {
                 this.upload(gpu, this.original);
@@ -153,96 +153,64 @@ public final class CustomGlintModule extends ClientModule {
             this.pattern = null;
         }
 
-        private GpuTexture gpuTexture(class_310 mc) {
+        private GpuTexture gpuTexture(MinecraftClient mc) {
             try {
-                class_1044 texture = mc.method_1531().method_4619(this.id);
-                return texture == null ? null : texture.method_68004();
-            } catch (IllegalStateException var3) {
+                AbstractTexture texture = mc.getTextureManager().getTexture(this.id);
+                return texture == null ? null : texture.getGlTexture();
+            } catch (IllegalStateException ignored) {
                 return null;
             }
         }
 
-        private boolean readShipped(class_310 mc, GpuTexture gpu) {
-            Optional<class_3298> resource = mc.method_1478().method_14486(this.id);
+        private boolean readShipped(MinecraftClient mc, GpuTexture gpu) {
+            Optional<Resource> resource = mc.getResourceManager().getResource(this.id);
             if (resource.isEmpty()) {
                 return false;
             } else {
-                try {
-                    boolean var19;
-                    try (InputStream in = resource.get().method_14482()) {
-                        class_1011 image = class_1011.method_4309(in);
+                try (InputStream in = resource.get().getInputStream();
+                     NativeImage image = NativeImage.read(in)) {
+                    int w = image.getWidth();
+                    int h = image.getHeight();
+                    if (w != gpu.getWidth(0) || h != gpu.getHeight(0)) {
+                        return false;
+                    }
 
-                        label117: {
-                            boolean loaded;
-                            try {
-                                int w = image.method_4307();
-                                int h = image.method_4323();
-                                if (w != gpu.getWidth(0) || h != gpu.getHeight(0)) {
-                                    var19 = false;
-                                    break label117;
-                                }
+                    int[] pixels = new int[w * h];
+                    int[] luma = new int[w * h];
+                    int y = 0;
 
-                                int[] pixels = new int[w * h];
-                                int[] luma = new int[w * h];
-                                int y = 0;
-
-                                for (int i = 0; y < h; y++) {
-                                    for (int x = 0; x < w; i++) {
-                                        int argb = image.method_61940(x, y);
-                                        pixels[i] = argb;
-                                        luma[i] = Math.max(
-                                            class_9848.method_61327(argb), Math.max(class_9848.method_61329(argb), class_9848.method_61331(argb))
-                                        );
-                                        x++;
-                                    }
-                                }
-
-                                this.width = w;
-                                this.height = h;
-                                this.original = pixels;
-                                this.pattern = luma;
-                                loaded = true;
-                            } catch (Throwable var16) {
-                                if (image != null) {
-                                    try {
-                                        image.close();
-                                    } catch (Throwable var15) {
-                                        var16.addSuppressed(var15);
-                                    }
-                                }
-
-                                throw var16;
-                            }
-
-                            if (image != null) {
-                                image.close();
-                            }
-
-                            return loaded;
-                        }
-
-                        if (image != null) {
-                            image.close();
+                    for (int i = 0; y < h; y++) {
+                        for (int x = 0; x < w; i++) {
+                            int argb = image.getColorArgb(x, y);
+                            pixels[i] = argb;
+                            luma[i] = Math.max(
+                                ColorHelper.getRed(argb), Math.max(ColorHelper.getGreen(argb), ColorHelper.getBlue(argb))
+                            );
+                            x++;
                         }
                     }
 
-                    return var19;
-                } catch (RuntimeException | IOException var18) {
-                    CustomGlintModule.LOGGER.warn("[Anubis] Custom Glint could not read {}", this.id, var18);
+                    this.width = w;
+                    this.height = h;
+                    this.original = pixels;
+                    this.pattern = luma;
+                    return true;
+                } catch (RuntimeException | IOException e) {
+                    CustomGlintModule.LOGGER.warn("[Anubis] Custom Glint could not read {}", this.id, e);
                     return false;
                 }
             }
         }
 
         private int[] tinted(int rgb, float intensity) {
-            float r = class_9848.method_61327(rgb) * intensity / 255.0F;
-            float g = class_9848.method_61329(rgb) * intensity / 255.0F;
-            float b = class_9848.method_61331(rgb) * intensity / 255.0F;
+            float r = ColorHelper.getRed(rgb) * intensity / 255.0F;
+            float g = ColorHelper.getGreen(rgb) * intensity / 255.0F;
+            float b = ColorHelper.getBlue(rgb) * intensity / 255.0F;
             int[] out = new int[this.pattern.length];
 
             for (int i = 0; i < out.length; i++) {
                 int l = this.pattern[i];
-                out[i] = class_9848.method_61324(class_9848.method_61320(this.original[i]), Math.round(l * r), Math.round(l * g), Math.round(l * b));
+                out[i] = ColorHelper.getArgb(ColorHelper.getAlpha(this.original[i]), Math.round(l * r), Math.round(l * g), Math.round(l * b));
             }
 
             return out;
@@ -250,7 +218,7 @@ public final class CustomGlintModule extends ClientModule {
 
         private boolean upload(GpuTexture gpu, int[] argb) {
             try {
-                class_1011 image = new class_1011(this.width, this.height, false);
+                NativeImage image = new NativeImage(this.width, this.height, false);
 
                 boolean uploaded;
                 try {
@@ -258,27 +226,27 @@ public final class CustomGlintModule extends ClientModule {
 
                     for (int i = 0; y < this.height; y++) {
                         for (int x = 0; x < this.width; i++) {
-                            image.method_61941(x, y, argb[i]);
+                            image.setColorArgb(x, y, argb[i]);
                             x++;
                         }
                     }
 
                     RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpu, image);
                     uploaded = true;
-                } catch (Throwable var8) {
+                } catch (Throwable ex) {
                     try {
                         image.close();
-                    } catch (Throwable var7) {
-                        var8.addSuppressed(var7);
+                    } catch (Throwable suppressed) {
+                        ex.addSuppressed(suppressed);
                     }
 
-                    throw var8;
+                    throw ex;
                 }
 
                 image.close();
                 return uploaded;
-            } catch (RuntimeException var9) {
-                CustomGlintModule.LOGGER.warn("[Anubis] Custom Glint could not write {}", this.id, var9);
+            } catch (RuntimeException ex) {
+                CustomGlintModule.LOGGER.warn("[Anubis] Custom Glint could not write {}", this.id, ex);
                 return false;
             }
         }

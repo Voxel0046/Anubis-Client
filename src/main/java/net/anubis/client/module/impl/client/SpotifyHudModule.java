@@ -28,7 +28,7 @@ import net.anubis.client.util.spotify.NowPlaying;
 import net.anubis.client.util.spotify.SpotifyWindow;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -213,15 +213,15 @@ public final class SpotifyHudModule extends ClientModule {
     public int lyricLines() {
         try {
             return Math.max(1, Math.min(3, Integer.parseInt(this.lyricLines.get())));
-        } catch (NumberFormatException var2) {
+        } catch (NumberFormatException ignored) {
             return 2;
         }
     }
 
     public SpotifyHudModule.LyricMotion lyricMotion() {
-        String var1 = this.lyricMotion.get();
+        String str = this.lyricMotion.get();
 
-        return switch (var1) {
+        return switch (str) {
             case "Glide" -> SpotifyHudModule.LyricMotion.GLIDE;
             case "Fade" -> SpotifyHudModule.LyricMotion.FADE;
             default -> SpotifyHudModule.LyricMotion.WAVE;
@@ -229,9 +229,9 @@ public final class SpotifyHudModule extends ClientModule {
     }
 
     public SpotifyHudModule.LyricHighlight lyricHighlight() {
-        String var1 = this.lyricHighlight.get();
+        String str = this.lyricHighlight.get();
 
-        return switch (var1) {
+        return switch (str) {
             case "Line" -> SpotifyHudModule.LyricHighlight.LINE;
             case "Off" -> SpotifyHudModule.LyricHighlight.OFF;
             default -> SpotifyHudModule.LyricHighlight.KARAOKE;
@@ -267,8 +267,8 @@ public final class SpotifyHudModule extends ClientModule {
     }
 
     private void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        boolean accept = this.mediaKeys.get() && mc.field_1755 == null && mc.method_1569() && mc.field_1724 != null;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        boolean accept = this.mediaKeys.get() && mc.currentScreen == null && mc.isWindowFocused() && mc.player != null;
 
         for (int i = 0; i < this.keys.length; i++) {
             boolean down = isDown(mc, this.keys[i].value());
@@ -297,11 +297,11 @@ public final class SpotifyHudModule extends ClientModule {
         }
     }
 
-    private static boolean isDown(class_310 mc, int key) {
+    private static boolean isDown(MinecraftClient mc, int key) {
         if (!ModuleKeybinds.isBindable(key)) {
             return false;
         } else {
-            return key >= 1000 ? GLFW.glfwGetMouseButton(mc.method_22683().method_4490(), key - 1000) == 1 : AnubisKeyPolling.isKeyDown(mc.method_22683(), key);
+            return key >= 1000 ? GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key - 1000) == 1 : AnubisKeyPolling.isKeyDown(mc.getWindow(), key);
         }
     }
 
@@ -357,7 +357,7 @@ public final class SpotifyHudModule extends ClientModule {
         void stop() {
             try {
                 this.executor.execute(this::closeMedia);
-            } catch (RejectedExecutionException var2) {
+            } catch (RejectedExecutionException ignored) {
             }
 
             this.executor.shutdown();
@@ -375,7 +375,7 @@ public final class SpotifyHudModule extends ClientModule {
                 this.executor.execute(() -> this.control(key));
                 this.executor.schedule(this::poll, 250L, TimeUnit.MILLISECONDS);
                 return true;
-            } catch (RejectedExecutionException var3) {
+            } catch (RejectedExecutionException ignored) {
                 return false;
             }
         }
@@ -401,8 +401,8 @@ public final class SpotifyHudModule extends ClientModule {
                     if (next != null) {
                         SpotifyHudModule.this.publish(this, next, this.lyricsFor(next));
                     }
-                } catch (LinkageError | RuntimeException var4) {
-                    SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD poll failed", var4);
+                } catch (LinkageError | RuntimeException e) {
+                    SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD poll failed", e);
                 }
             }
         }
@@ -414,8 +414,8 @@ public final class SpotifyHudModule extends ClientModule {
                 if (this.media == null) {
                     try {
                         this.media = MediaSession.spotify();
-                    } catch (LinkageError var3) {
-                        SpotifyHudModule.LOGGER.warn("[Anubis] Spotify HUD: media session unavailable ({})", var3.toString());
+                    } catch (LinkageError e) {
+                        SpotifyHudModule.LOGGER.warn("[Anubis] Spotify HUD: media session unavailable ({})", e.toString());
                         this.mediaFailed = true;
                         return null;
                     }
@@ -451,8 +451,8 @@ public final class SpotifyHudModule extends ClientModule {
                     if (snapshot.hasThumbnail()) {
                         try {
                             this.art = AlbumArt.decode(snapshot.thumbnail(), 256);
-                        } catch (RuntimeException | LinkageError var3) {
-                            SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD: album art could not be decoded", var3);
+                        } catch (RuntimeException | LinkageError e) {
+                            SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD: album art could not be decoded", e);
                         }
                     }
                 }
@@ -465,16 +465,16 @@ public final class SpotifyHudModule extends ClientModule {
             if (!this.windowFailed && this.window == null) {
                 try {
                     this.window = new SpotifyWindow();
-                } catch (LinkageError var2) {
-                    this.windowFailed(var2);
+                } catch (LinkageError e) {
+                    this.windowFailed(e);
                 }
             }
 
             if (this.window != null) {
                 try {
                     return NowPlaying.fromWindowTitle(this.window.readTitle(), SpotifyHudModule.this.nowPlaying);
-                } catch (LinkageError var3) {
-                    this.windowFailed(var3);
+                } catch (LinkageError e) {
+                    this.windowFailed(e);
                 }
             }
 
@@ -544,8 +544,8 @@ public final class SpotifyHudModule extends ClientModule {
 
                 try {
                     SpotifyWindow.tap(key);
-                } catch (RuntimeException | LinkageError var3) {
-                    SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD media key failed", var3);
+                } catch (RuntimeException | LinkageError e) {
+                    SpotifyHudModule.LOGGER.debug("[Anubis] Spotify HUD media key failed", e);
                 }
             }
         }

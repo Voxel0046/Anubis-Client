@@ -8,9 +8,9 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class AutoJumpModule extends ClientModule {
@@ -28,25 +28,25 @@ public final class AutoJumpModule extends ClientModule {
     }
 
     private void onPreTick(TickEvent event) {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
-            if (player.method_24828() && !player.method_5715() && this.shouldJump(player)) {
+            if (player.isOnGround() && !player.isSneaking() && this.shouldJump(player)) {
                 if (this.mode.is("Jump")) {
-                    player.method_6043();
+                    player.jump();
                 } else {
-                    class_243 velocity = player.method_18798();
-                    player.method_18800(velocity.field_1352, this.velocityHeight.get(), velocity.field_1350);
+                    Vec3d velocity = player.getVelocity();
+                    player.setVelocity(velocity.x, this.velocityHeight.get(), velocity.z);
                 }
             }
         }
     }
 
-    private boolean shouldJump(class_746 player) {
-        boolean moving = player.field_6250 != 0.0F || player.field_6212 != 0.0F;
-        String var3 = this.jumpIf.get();
+    private boolean shouldJump(ClientPlayerEntity player) {
+        boolean moving = player.forwardSpeed != 0.0F || player.sidewaysSpeed != 0.0F;
+        String str = this.jumpIf.get();
 
-        return switch (var3) {
-            case "Sprinting" -> player.method_5624() && moving;
+        return switch (str) {
+            case "Sprinting" -> player.isSprinting() && moving;
             case "Walking" -> moving;
             default -> true;
         };

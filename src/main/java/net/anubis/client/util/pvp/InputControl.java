@@ -3,8 +3,8 @@ package net.anubis.client.util.pvp;
 import net.anubis.client.module.impl.movement.SprintModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10185;
-import net.minecraft.class_746;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.util.PlayerInput;
 
 @Environment(EnvType.CLIENT)
 public final class InputControl {
@@ -34,13 +34,13 @@ public final class InputControl {
         idle = true;
     }
 
-    public static class_10185 shape(class_746 player, class_10185 keys) {
-        boolean forward = keys.comp_3159();
-        boolean back = keys.comp_3160();
-        boolean left = keys.comp_3161();
-        boolean right = keys.comp_3162();
-        boolean up = keys.comp_3163();
-        boolean sprint = keys.comp_3165() || SprintModule.holding();
+    public static PlayerInput shape(ClientPlayerEntity player, PlayerInput keys) {
+        boolean forward = keys.forward();
+        boolean back = keys.backward();
+        boolean left = keys.left();
+        boolean right = keys.right();
+        boolean up = keys.jump();
+        boolean sprint = keys.sprint() || SprintModule.holding();
         if (idle) {
             sprint = false;
             up = false;
@@ -61,7 +61,7 @@ public final class InputControl {
 
         if (dropSprint || idle) {
             sprint = false;
-            player.method_5728(false);
+            player.setSprinting(false);
         }
 
         idle = false;
@@ -69,13 +69,13 @@ public final class InputControl {
         backward = false;
         releaseForward = false;
         dropSprint = false;
-        return forward == keys.comp_3159()
-                && back == keys.comp_3160()
-                && left == keys.comp_3161()
-                && right == keys.comp_3162()
-                && up == keys.comp_3163()
-                && sprint == keys.comp_3165()
+        return forward == keys.forward()
+                && back == keys.backward()
+                && left == keys.left()
+                && right == keys.right()
+                && up == keys.jump()
+                && sprint == keys.sprint()
             ? keys
-            : new class_10185(forward, back, left, right, up, keys.comp_3164(), sprint);
+            : new PlayerInput(forward, back, left, right, up, keys.sneak(), sprint);
     }
 }

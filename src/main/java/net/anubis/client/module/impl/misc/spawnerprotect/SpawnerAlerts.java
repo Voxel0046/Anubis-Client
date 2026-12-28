@@ -84,46 +84,41 @@ public final class SpawnerAlerts {
     private static void post(String url, String payload) {
         int attempt = 0;
 
-        while (true) {
-            label50: {
-                if (attempt < 3) {
-                    try {
-                        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                            .timeout(TIMEOUT)
-                            .header("Content-Type", "application/json; charset=utf-8")
-                            .POST(BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
-                            .build();
-                        HttpResponse<String> response = SpawnerAlerts.ClientHolder.CLIENT.send(request, BodyHandlers.ofString(StandardCharsets.UTF_8));
-                        int status = response.statusCode();
-                        if (status >= 200 && status < 300) {
-                            return;
-                        }
-
-                        if (status != 429 || attempt >= 2) {
-                            LOGGER.warn("[Anubis] Spawner Protect alert failed (HTTP {})", status);
-                            return;
-                        }
-
-                        double seconds = retryAfter(response.body());
-                        if (Double.isFinite(seconds) && !(seconds > 30.0)) {
-                            Thread.sleep((long)(Math.max(0.25, seconds) * 1000.0) + 100L);
-                            break label50;
-                        }
-                    } catch (InterruptedException var8) {
-                        Thread.currentThread().interrupt();
-                        return;
-                    } catch (Exception var9) {
-                        LOGGER.warn("[Anubis] Spawner Protect alert could not be sent ({})", var9.getClass().getSimpleName());
-                        return;
-                    }
+        while (attempt < 3) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(TIMEOUT)
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .POST(BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build();
+                HttpResponse<String> response = SpawnerAlerts.ClientHolder.CLIENT.send(request, BodyHandlers.ofString(StandardCharsets.UTF_8));
+                int status = response.statusCode();
+                if (status >= 200 && status < 300) {
+                    return;
                 }
 
-                LOGGER.warn("[Anubis] Spawner Protect alerts are rate limited");
+                if (status != 429 || attempt >= 2) {
+                    LOGGER.warn("[Anubis] Spawner Protect alert failed (HTTP {})", status);
+                    return;
+                }
+
+                double seconds = retryAfter(response.body());
+                if (!Double.isFinite(seconds) || seconds > 30.0) {
+                    break;
+                }
+
+                Thread.sleep((long)(Math.max(0.25, seconds) * 1000.0) + 100L);
+                attempt++;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception e) {
+                LOGGER.warn("[Anubis] Spawner Protect alert could not be sent ({})", e.getClass().getSimpleName());
                 return;
             }
-
-            attempt++;
         }
+
+        LOGGER.warn("[Anubis] Spawner Protect alerts are rate limited");
     }
 
     private static double retryAfter(String body) {
@@ -131,7 +126,7 @@ public final class SpawnerAlerts {
             try {
                 JsonObject response = JsonParser.parseString(body).getAsJsonObject();
                 return response.has("retry_after") ? response.get("retry_after").getAsDouble() : 1.0;
-            } catch (RuntimeException var2) {
+            } catch (RuntimeException ignored) {
                 return 1.0;
             }
         } else {

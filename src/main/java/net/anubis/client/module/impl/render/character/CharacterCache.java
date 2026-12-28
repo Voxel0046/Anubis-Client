@@ -14,10 +14,10 @@ import net.anubis.client.module.impl.render.character.kit.Detail;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_3264;
-import net.minecraft.class_4013;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.resource.SynchronousResourceReloader;
+import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,8 +42,8 @@ final class CharacterCache {
     static void listen() {
         if (!listening) {
             listening = true;
-            ResourceLoader.get(class_3264.field_14188)
-                .registerReloader(class_2960.method_60655("anubis", "character_textures"), (class_4013)manager -> releaseTextures());
+            ResourceLoader.get(ResourceType.CLIENT_RESOURCES)
+                .registerReloader(Identifier.of("anubis", "character_textures"), (SynchronousResourceReloader)manager -> releaseTextures());
         }
     }
 
@@ -76,9 +76,9 @@ final class CharacterCache {
             } else if (model == null) {
                 return previous();
             } else {
-                class_310.method_1551()
-                    .method_1531()
-                    .method_4616(entry.texture, new CharacterTexture(entry.texture.toString(), model.atlasWidth, model.atlasHeight, model.atlasMips));
+                MinecraftClient.getInstance()
+                    .getTextureManager()
+                    .registerTexture(entry.texture, new CharacterTexture(entry.texture.toString(), model.atlasWidth, model.atlasHeight, model.atlasMips));
                 entry.worn = new WornCharacter(model, entry.texture);
                 shown = entry;
                 return entry.worn;
@@ -99,10 +99,10 @@ final class CharacterCache {
                 new Object[]{entry.design.name(), entry.detail.label, model.triangles(), model.buildMillis}
             );
             entry.model = model;
-        } catch (Throwable var2) {
+        } catch (Throwable e) {
             entry.failed = true;
-            LOGGER.error("[Anubis] 3D Character '{}' ({}) failed to build", new Object[]{entry.design.name(), entry.detail.label, var2});
-            CharacterModule.failed(entry.design, var2);
+            LOGGER.error("[Anubis] 3D Character '{}' ({}) failed to build", new Object[]{entry.design.name(), entry.detail.label, e});
+            CharacterModule.failed(entry.design, e);
         }
     }
 
@@ -131,7 +131,7 @@ final class CharacterCache {
     private static void release(CharacterCache.Entry entry) {
         if (entry.worn != null) {
             entry.worn = null;
-            class_310.method_1551().method_1531().method_4615(entry.texture);
+            MinecraftClient.getInstance().getTextureManager().destroyTexture(entry.texture);
         }
     }
 
@@ -139,7 +139,7 @@ final class CharacterCache {
     private static final class Entry {
         final CharacterDesign design;
         final Detail detail;
-        final class_2960 texture;
+        final Identifier texture;
         volatile CharacterModel model;
         volatile boolean failed;
         WornCharacter worn;
@@ -147,7 +147,7 @@ final class CharacterCache {
         Entry(CharacterDesign design, Detail detail) {
             this.design = design;
             this.detail = detail;
-            this.texture = class_2960.method_60655("anubis", "character/" + design.id() + "_" + detail.name().toLowerCase(Locale.ROOT));
+            this.texture = Identifier.of("anubis", "character/" + design.id() + "_" + detail.name().toLowerCase(Locale.ROOT));
         }
     }
 }

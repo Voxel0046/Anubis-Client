@@ -24,11 +24,11 @@ import net.anubis.client.gui.ThemeImages;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_1041;
-import net.minecraft.class_11875;
-import net.minecraft.class_11876;
-import net.minecraft.class_310;
-import net.minecraft.class_332;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.cursor.Cursor;
+import net.minecraft.client.gui.cursor.StandardCursors;
+import net.minecraft.client.util.Window;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWKeyCallback;
 import org.lwjgl.glfw.GLFWMonitorCallback;
@@ -86,7 +86,7 @@ public final class ImGuiManager {
         @Override
         protected void updateMouseData() {
             super.updateMouseData();
-            long handle = class_310.method_1551().method_22683().method_4490();
+            long handle = MinecraftClient.getInstance().getWindow().getHandle();
             if (GLFW.glfwGetWindowAttrib(handle, 131073) != 0) {
                 double[] cx = new double[1];
                 double[] cy = new double[1];
@@ -141,13 +141,13 @@ public final class ImGuiManager {
     }
 
     private static float pixelsPerPointX() {
-        class_1041 window = class_310.method_1551().method_22683();
-        return window.method_4480() > 0 ? (float)window.method_4489() / window.method_4480() : 1.0F;
+        Window window = MinecraftClient.getInstance().getWindow();
+        return window.getWidth() > 0 ? (float)window.getFramebufferWidth() / window.getWidth() : 1.0F;
     }
 
     private static float pixelsPerPointY() {
-        class_1041 window = class_310.method_1551().method_22683();
-        return window.method_4507() > 0 ? (float)window.method_4506() / window.method_4507() : 1.0F;
+        Window window = MinecraftClient.getInstance().getWindow();
+        return window.getHeight() > 0 ? (float)window.getFramebufferHeight() / window.getHeight() : 1.0F;
     }
 
     private ImGuiManager() {
@@ -225,19 +225,19 @@ public final class ImGuiManager {
         return this.initialized && ImGui.getIO().getWantTextInput();
     }
 
-    public void requestCursor(class_332 graphics) {
+    public void requestCursor(DrawContext graphics) {
         if (this.initialized) {
-            class_11875 cursor = switch (ImGui.getMouseCursor()) {
-                case 1 -> class_11876.field_62453;
-                case 2 -> class_11876.field_62458;
-                case 3 -> class_11876.field_62456;
-                case 4 -> class_11876.field_62457;
+            Cursor cursor = switch (ImGui.getMouseCursor()) {
+                case 1 -> StandardCursors.IBEAM;
+                case 2 -> StandardCursors.RESIZE_ALL;
+                case 3 -> StandardCursors.RESIZE_NS;
+                case 4 -> StandardCursors.RESIZE_EW;
                 default -> null;
-                case 7 -> class_11876.field_62455;
-                case 8 -> class_11876.field_62459;
+                case 7 -> StandardCursors.POINTING_HAND;
+                case 8 -> StandardCursors.NOT_ALLOWED;
             };
             if (cursor != null) {
-                graphics.method_74037(cursor);
+                graphics.setCursor(cursor);
             }
         }
     }
@@ -303,9 +303,9 @@ public final class ImGuiManager {
                 this.idleSkipped = false;
             }
 
-            class_310 mc = class_310.method_1551();
-            int w = mc.method_22683().method_4489();
-            int h = mc.method_22683().method_4506();
+            MinecraftClient mc = MinecraftClient.getInstance();
+            int w = mc.getWindow().getFramebufferWidth();
+            int h = mc.getWindow().getFramebufferHeight();
             GL30.glBindFramebuffer(36160, 0);
             GL11.glViewport(0, 0, w, h);
             GlStateManager._viewport(0, 0, w, h);
@@ -384,7 +384,7 @@ public final class ImGuiManager {
 
     private void initIfNeeded() {
         if (!this.initialized) {
-            long windowHandle = class_310.method_1551().method_22683().method_4490();
+            long windowHandle = MinecraftClient.getInstance().getWindow().getHandle();
             ImGui.createContext();
             ImGuiIO io = ImGui.getIO();
             io.setIniFilename(iniPath());
@@ -430,7 +430,7 @@ public final class ImGuiManager {
     }
 
     private float computeScale(float current) {
-        int height = class_310.method_1551().method_22683().method_4506();
+        int height = MinecraftClient.getInstance().getWindow().getFramebufferHeight();
         if (height < 200) {
             return current;
         } else {
@@ -448,16 +448,16 @@ public final class ImGuiManager {
             Path dir = FabricLoader.getInstance().getConfigDir().resolve("anubis");
             Files.createDirectories(dir);
             return dir.resolve("gui.ini").toString();
-        } catch (RuntimeException | IOException var1) {
-            System.err.println("[Anubis] GUI layout will not be saved: " + var1.getMessage());
+        } catch (RuntimeException | IOException e) {
+            System.err.println("[Anubis] GUI layout will not be saved: " + e.getMessage());
             return null;
         }
     }
 
     private void updateDisplayMetrics() {
-        class_310 client = class_310.method_1551();
-        int w = Math.max(1, client.method_22683().method_4489());
-        int h = Math.max(1, client.method_22683().method_4506());
+        MinecraftClient client = MinecraftClient.getInstance();
+        int w = Math.max(1, client.getWindow().getFramebufferWidth());
+        int h = Math.max(1, client.getWindow().getFramebufferHeight());
         ImGuiIO io = ImGui.getIO();
         io.setDisplaySize(w, h);
         io.setDisplayFramebufferScale(1.0F, 1.0F);
@@ -470,8 +470,8 @@ public final class ImGuiManager {
 
         try {
             io.getFonts().setFreeTypeRenderer(true);
-        } catch (Throwable var3) {
-            System.err.println("[Anubis] FreeType unavailable, using stb_truetype: " + var3.getMessage());
+        } catch (Throwable e) {
+            System.err.println("[Anubis] FreeType unavailable, using stb_truetype: " + e.getMessage());
         }
 
         if (!this.buildFonts(io, this.uiFont, this.hudFont)) {
@@ -539,7 +539,7 @@ public final class ImGuiManager {
 
     private static ImFont loadFont(ImGuiIO io, String resourcePath, float sizePixels, short[] ranges, int flags, float offsetY, boolean merge) {
         try {
-            ImFont var10;
+            ImFont imFont;
             try (InputStream in = ImGuiManager.class.getResourceAsStream(resourcePath)) {
                 if (in == null) {
                     System.err.println("[Anubis] Font resource not found: " + resourcePath);
@@ -556,15 +556,15 @@ public final class ImGuiManager {
                     config.setFontBuilderFlags(flags);
                     config.setGlyphOffset(0.0F, offsetY);
                     config.setMergeMode(merge);
-                    var10 = io.getFonts().addFontFromMemoryTTF(data, Math.round(sizePixels), config, ranges);
+                    imFont = io.getFonts().addFontFromMemoryTTF(data, Math.round(sizePixels), config, ranges);
                 } finally {
                     config.destroy();
                 }
             }
 
-            return var10;
-        } catch (RuntimeException | IOException var19) {
-            System.err.println("[Anubis] Failed to load font " + resourcePath + ": " + var19.getMessage());
+            return imFont;
+        } catch (RuntimeException | IOException e) {
+            System.err.println("[Anubis] Failed to load font " + resourcePath + ": " + e.getMessage());
             return null;
         }
     }

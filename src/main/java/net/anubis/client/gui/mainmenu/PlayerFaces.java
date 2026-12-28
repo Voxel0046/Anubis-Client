@@ -14,13 +14,13 @@ import net.anubis.client.account.AccountType;
 import net.anubis.client.gui.EgyptDraw;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1068;
-import net.minecraft.class_10868;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_8685;
-import net.minecraft.class_9296;
-import net.minecraft.class_11786.class_11787;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.texture.PlayerSkinCache.Entry;
+import net.minecraft.client.util.DefaultSkinHelper;
+import net.minecraft.component.type.ProfileComponent;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.Identifier;
 import org.lwjgl.opengl.GL11;
 
 @Environment(EnvType.CLIENT)
@@ -29,7 +29,7 @@ final class PlayerFaces {
     private static final float HAT_U = 0.625F;
     private static final float TOP_V = 0.125F;
     private static final float PART = 0.125F;
-    private static final Map<UUID, Supplier<class_8685>> SKINS = new HashMap<>();
+    private static final Map<UUID, Supplier<SkinTextures>> SKINS = new HashMap<>();
     private static final Set<GpuTexture> NEAREST = Collections.newSetFromMap(new WeakHashMap<>());
 
     private PlayerFaces() {
@@ -39,7 +39,7 @@ final class PlayerFaces {
         UUID id;
         try {
             id = UUID.fromString(account.uuid());
-        } catch (IllegalArgumentException var9) {
+        } catch (IllegalArgumentException ignored) {
             placeholder(dl, x, y, size, s, a);
             return;
         }
@@ -48,7 +48,7 @@ final class PlayerFaces {
     }
 
     static void draw(ImDrawList dl, UUID id, boolean offline, float x, float y, float size, float s, float a) {
-        int texture = texture(skin(id, offline).comp_1626().comp_3627());
+        int texture = texture(skin(id, offline).body().texturePath());
         if (texture == 0) {
             placeholder(dl, x, y, size, s, a);
         } else {
@@ -63,31 +63,31 @@ final class PlayerFaces {
         dl.addRectFilled(x, y, x + size, y + size, EgyptDraw.col(-7372954, 0.3F * a), Math.round(3.0F * s));
     }
 
-    private static class_8685 skin(UUID id, boolean offline) {
-        return offline ? class_1068.method_4648(id) : SKINS.computeIfAbsent(id, key -> {
-            Supplier<class_11787> lookup = class_310.method_1551().method_73362().method_74050(class_9296.method_73312(key));
-            return () -> lookup.get().method_73503();
+    private static SkinTextures skin(UUID id, boolean offline) {
+        return offline ? DefaultSkinHelper.getSkinTextures(id) : SKINS.computeIfAbsent(id, key -> {
+            Supplier<Entry> lookup = MinecraftClient.getInstance().getPlayerSkinCache().getSupplier(ProfileComponent.ofDynamic(key));
+            return () -> lookup.get().getTextures();
         }).get();
     }
 
-    private static int texture(class_2960 path) {
+    private static int texture(Identifier path) {
         GpuTexture texture;
         try {
-            texture = class_310.method_1551().method_1531().method_4619(path).method_68004();
-        } catch (IllegalStateException var4) {
+            texture = MinecraftClient.getInstance().getTextureManager().getTexture(path).getGlTexture();
+        } catch (IllegalStateException ignored) {
             return 0;
         }
 
-        if (texture instanceof class_10868 gl && !gl.isClosed()) {
+        if (texture instanceof GlTexture gl && !gl.isClosed()) {
             if (NEAREST.add(texture)) {
                 int bound = GL11.glGetInteger(32873);
-                GL11.glBindTexture(3553, gl.method_68427());
+                GL11.glBindTexture(3553, gl.getGlId());
                 GL11.glTexParameteri(3553, 10241, 9728);
                 GL11.glTexParameteri(3553, 10240, 9728);
                 GL11.glBindTexture(3553, bound);
             }
 
-            return gl.method_68427();
+            return gl.getGlId();
         } else {
             return 0;
         }

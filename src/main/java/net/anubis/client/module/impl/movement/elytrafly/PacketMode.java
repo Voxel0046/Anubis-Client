@@ -3,16 +3,16 @@ package net.anubis.client.module.impl.movement.elytrafly;
 import net.anubis.client.module.impl.movement.ElytraFlyModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1304;
-import net.minecraft.class_1656;
-import net.minecraft.class_1802;
-import net.minecraft.class_243;
-import net.minecraft.class_2596;
-import net.minecraft.class_2828;
-import net.minecraft.class_2848;
-import net.minecraft.class_746;
-import net.minecraft.class_2828.class_5911;
-import net.minecraft.class_2848.class_2849;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerAbilities;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
+import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.OnGroundOnly;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class PacketMode extends ElytraFlightMode {
@@ -22,12 +22,12 @@ public final class PacketMode extends ElytraFlightMode {
 
     @Override
     public void onDeactivate() {
-        class_746 player = this.mc.field_1724;
+        ClientPlayerEntity player = this.mc.player;
         if (player != null) {
-            class_1656 abilities = player.method_31549();
-            abilities.field_7479 = false;
-            if (!abilities.field_7477 && !player.method_7325()) {
-                abilities.field_7478 = false;
+            PlayerAbilities abilities = player.getAbilities();
+            abilities.flying = false;
+            if (!abilities.creativeMode && !player.isSpectator()) {
+                abilities.allowFlying = false;
             }
         }
     }
@@ -35,30 +35,30 @@ public final class PacketMode extends ElytraFlightMode {
     @Override
     public void onTick() {
         super.onTick();
-        class_746 player = this.mc.field_1724;
+        ClientPlayerEntity player = this.mc.player;
         if (player != null) {
-            if (player.method_6118(class_1304.field_6174).method_7909() == class_1802.field_8833
-                && !(player.field_6017 <= 0.2)
-                && !this.mc.field_1690.field_1832.method_1434()) {
-                player.method_18799(class_243.field_1353);
-                player.field_3944.method_52787(new class_2848(player, class_2849.field_12982));
-                player.field_3944.method_52787(new class_5911(true, player.field_5976));
+            if (player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA
+                && !(player.fallDistance <= 0.2)
+                && !this.mc.options.sneakKey.isPressed()) {
+                player.setVelocity(Vec3d.ZERO);
+                player.networkHandler.sendPacket(new ClientCommandC2SPacket(player, Mode.START_FALL_FLYING));
+                player.networkHandler.sendPacket(new OnGroundOnly(true, player.horizontalCollision));
             }
         }
     }
 
     @Override
-    public void onPacketSend(class_2596<?> packet) {
-        if (packet instanceof class_2828) {
-            class_746 player = this.mc.field_1724;
-            player.field_3944.method_52787(new class_2848(player, class_2849.field_12982));
+    public void onPacketSend(Packet<?> packet) {
+        if (packet instanceof PlayerMoveC2SPacket) {
+            ClientPlayerEntity player = this.mc.player;
+            player.networkHandler.sendPacket(new ClientCommandC2SPacket(player, Mode.START_FALL_FLYING));
         }
     }
 
     @Override
     public void onPlayerMove() {
-        class_1656 abilities = this.mc.field_1724.method_31549();
-        abilities.field_7479 = true;
-        abilities.method_7248(this.elytraFly.horizontalSpeed.get() / 20.0F);
+        PlayerAbilities abilities = this.mc.player.getAbilities();
+        abilities.flying = true;
+        abilities.setFlySpeed(this.elytraFly.horizontalSpeed.get() / 20.0F);
     }
 }

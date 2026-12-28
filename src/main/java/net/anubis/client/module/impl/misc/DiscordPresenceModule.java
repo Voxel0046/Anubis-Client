@@ -13,11 +13,11 @@ import net.anubis.client.module.ModuleCategory;
 import net.anubis.client.module.setting.BooleanSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2535;
-import net.minecraft.class_310;
-import net.minecraft.class_634;
-import net.minecraft.class_642;
-import net.minecraft.class_8732;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ServerInfo;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.network.listener.ClientConfigurationPacketListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +43,7 @@ public final class DiscordPresenceModule extends ClientModule {
     private final BooleanSetting discordButton = this.addSetting("discord-button", new BooleanSetting("Discord Button", true));
     private volatile DiscordPresenceModule.Card card;
     private DiscordPresenceModule.Link link;
-    private class_2535 session;
+    private ClientConnection session;
     private long joinedAt;
     private boolean loggedIdle;
 
@@ -83,20 +83,20 @@ public final class DiscordPresenceModule extends ClientModule {
     }
 
     private void refresh() {
-        class_310 mc = class_310.method_1551();
-        class_634 listener = mc.method_1562();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayNetworkHandler listener = mc.getNetworkHandler();
         String details;
         long startedAt;
         if (listener != null) {
-            if (listener.method_48296() != this.session) {
-                this.session = listener.method_48296();
+            if (listener.getConnection() != this.session) {
+                this.session = listener.getConnection();
                 this.joinedAt = System.currentTimeMillis() / 1000L;
             }
 
-            details = this.place(mc, listener.method_45734());
+            details = this.place(mc, listener.getServerInfo());
             startedAt = this.joinedAt;
         } else {
-            if (this.session != null && this.session.method_10758() && this.session.method_10744() instanceof class_8732) {
+            if (this.session != null && this.session.isOpen() && this.session.getPacketListener() instanceof ClientConfigurationPacketListener) {
                 return;
             }
 
@@ -113,17 +113,17 @@ public final class DiscordPresenceModule extends ClientModule {
         }
     }
 
-    private String place(class_310 mc, class_642 server) {
-        if (mc.method_1542()) {
+    private String place(MinecraftClient mc, ServerInfo server) {
+        if (mc.isInSingleplayer()) {
             return "Singleplayer";
         } else if (server == null) {
             return "Multiplayer";
-        } else if (server.method_52811()) {
+        } else if (server.isRealm()) {
             return "Realms";
-        } else if (server.method_2994()) {
+        } else if (server.isLocal()) {
             return "LAN World";
         } else {
-            return this.showServerIp.get() ? server.field_3761 : "Multiplayer";
+            return this.showServerIp.get() ? server.address : "Multiplayer";
         }
     }
 
@@ -198,8 +198,8 @@ public final class DiscordPresenceModule extends ClientModule {
                         if (this.sent == null || since >= (next.equals(this.sent) ? 60000L : 4000L)) {
                             this.send(next);
                         }
-                    } catch (IOException var4) {
-                        this.report("lost Discord", var4);
+                    } catch (IOException e) {
+                        this.report("lost Discord", e);
                         this.hangUp();
                         continue;
                     }
@@ -217,7 +217,7 @@ public final class DiscordPresenceModule extends ClientModule {
             if (this.previous != null) {
                 try {
                     this.previous.join();
-                } catch (InterruptedException var2) {
+                } catch (InterruptedException ignored) {
                     this.running = false;
                 }
 
@@ -228,8 +228,8 @@ public final class DiscordPresenceModule extends ClientModule {
         private boolean connect() {
             try {
                 this.ipc = DiscordIpc.connect("1553391775840866314");
-            } catch (IOException var2) {
-                this.report("could not connect", var2);
+            } catch (IOException e) {
+                this.report("could not connect", e);
                 return false;
             }
 
@@ -247,8 +247,8 @@ public final class DiscordPresenceModule extends ClientModule {
         private void send(DiscordPresenceModule.Card next) throws IOException {
             try {
                 this.ipc.setActivity(DiscordPresenceModule.activity(next));
-            } catch (DiscordIpc.RefusedException var3) {
-                this.report("Discord refused the card", var3);
+            } catch (DiscordIpc.RefusedException e) {
+                this.report("Discord refused the card", e);
             }
 
             this.sent = next;
@@ -258,7 +258,7 @@ public final class DiscordPresenceModule extends ClientModule {
         private void clear() {
             try {
                 this.ipc.setActivity(null);
-            } catch (DiscordIpc.RefusedException | IOException var2) {
+            } catch (DiscordIpc.RefusedException | IOException ignored) {
             }
 
             this.hangUp();

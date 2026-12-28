@@ -48,9 +48,9 @@ final class OrderAhBot {
             if (this.ah.refreshListings(this.stocks)) {
                 this.inAh[0] = this.stock.inAh;
             }
-        } catch (MacroWorker.Cancelled var3) {
-            throw var3;
-        } catch (RuntimeException var4) {
+        } catch (MacroWorker.Cancelled e) {
+            throw e;
+        } catch (RuntimeException ignored) {
             this.gui.closeAll();
         }
 
@@ -59,10 +59,10 @@ final class OrderAhBot {
 
             try {
                 this.cycle();
-            } catch (MacroWorker.Cancelled var5) {
-                throw var5;
-            } catch (RuntimeException var6) {
-                String reason = var6.getMessage() == null ? var6.getClass().getSimpleName() : var6.getMessage();
+            } catch (MacroWorker.Cancelled e) {
+                throw e;
+            } catch (RuntimeException e) {
+                String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 this.say(ModuleChat.body().warn(reason).text(", trying again."));
                 this.worker.check();
                 this.gui.closeAll();

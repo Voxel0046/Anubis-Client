@@ -27,8 +27,8 @@ public class CancellableEventType<E extends CancellableEvent> extends EventType<
         for (int i = 0; i < cbs.length; i++) {
             try {
                 cbs[i].accept(event);
-            } catch (Exception var5) {
-                ListenerErrorReporter.report(list.handleOf(Stage.PRE, cbs[i]), event, var5);
+            } catch (Exception e) {
+                ListenerErrorReporter.report(list.handleOf(Stage.PRE, cbs[i]), event, e);
             }
 
             if (event.cancelled) {

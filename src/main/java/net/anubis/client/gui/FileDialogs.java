@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
@@ -56,7 +56,7 @@ final class FileDialogs {
             Path home = Path.of(System.getProperty("user.home", "."));
             Path downloads = home.resolve("Downloads");
             return Files.isDirectory(downloads) ? downloads : home;
-        } catch (InvalidPathException var2) {
+        } catch (InvalidPathException ignored) {
             return Path.of(".").toAbsolutePath();
         }
     }
@@ -72,23 +72,23 @@ final class FileDialogs {
 
                     try {
                         result = dialog.apply(stack);
-                    } catch (Throwable var14) {
+                    } catch (Throwable e) {
                         if (stack != null) {
                             try {
                                 stack.close();
-                            } catch (Throwable var13) {
-                                var14.addSuppressed(var13);
+                            } catch (Throwable suppressed) {
+                                e.addSuppressed(suppressed);
                             }
                         }
 
-                        throw var14;
+                        throw e;
                     }
 
                     if (stack != null) {
                         stack.close();
                     }
-                } catch (Throwable var15) {
-                    LOGGER.warn("[Anubis] File dialog failed", var15);
+                } catch (Throwable e) {
+                    LOGGER.warn("[Anubis] File dialog failed", e);
                 } finally {
                     open = false;
                 }
@@ -97,7 +97,7 @@ final class FileDialogs {
                     Path path;
                     try {
                         path = Path.of(result).toAbsolutePath();
-                    } catch (InvalidPathException var12) {
+                    } catch (InvalidPathException ignored) {
                         return;
                     }
 
@@ -105,7 +105,7 @@ final class FileDialogs {
                         lastFolder = path.getParent();
                     }
 
-                    class_310.method_1551().execute(() -> picked.accept(path));
+                    MinecraftClient.getInstance().execute(() -> picked.accept(path));
                 }
             }, "Anubis file dialog");
             thread.setDaemon(true);

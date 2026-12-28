@@ -25,10 +25,10 @@ public final class LambdaListenerFactory {
         } else {
             try {
                 return (Listener)createFactory(method).invoke((Object)instance);
-            } catch (RuntimeException var3) {
-                throw var3;
-            } catch (Throwable var4) {
-                throw new RuntimeException("Unexpected error creating listener for method " + method, var4);
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new RuntimeException("Unexpected error creating listener for method " + method, e);
             }
         }
     }
@@ -44,8 +44,8 @@ public final class LambdaListenerFactory {
                 targetLookup, "invoke", MethodType.methodType(Listener.class), ERASED_INVOKE_TYPE, directHandle, instantiatedType
             );
             return (Listener)site.getTarget().invoke();
-        } catch (Throwable var5) {
-            throw wrap(method, var5);
+        } catch (Throwable e) {
+            throw wrap(method, e);
         }
     }
 
@@ -59,8 +59,8 @@ public final class LambdaListenerFactory {
             MethodType factoryType = MethodType.methodType(Listener.class, method.getDeclaringClass());
             CallSite site = LambdaMetafactory.metafactory(targetLookup, "invoke", factoryType, ERASED_INVOKE_TYPE, directHandle, instantiatedType);
             return site.getTarget();
-        } catch (Throwable var6) {
-            throw wrap(method, var6);
+        } catch (Throwable e) {
+            throw wrap(method, e);
         }
     }
 

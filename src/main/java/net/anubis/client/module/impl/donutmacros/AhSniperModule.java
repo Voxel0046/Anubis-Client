@@ -11,9 +11,9 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.module.setting.StringSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_7439;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,8 +57,8 @@ public final class AhSniperModule extends ClientModule {
 
     @Override
     protected void onEnable() {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null && mc.method_1562() != null && mc.method_1548() != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null && mc.getNetworkHandler() != null && mc.getSession() != null) {
             long max = ServerText.parseMoney(this.maxPrice.get());
             if (max <= 0L) {
                 this.say(ModuleChat.body().warn("Set Buy Below to a price like 50m."));
@@ -90,7 +90,7 @@ public final class AhSniperModule extends ClientModule {
                     }
 
                     SniperBot created = new SniperBot(
-                        this, this.worker, target, this.refresh.getInt(), this.maxBuys.getInt(), sell, mc.method_1548().method_1676()
+                        this, this.worker, target, this.refresh.getInt(), this.maxBuys.getInt(), sell, mc.getSession().getUsername()
                     );
                     this.bot = created;
                     this.worker.start(created::run, failure -> {
@@ -107,7 +107,7 @@ public final class AhSniperModule extends ClientModule {
     }
 
     void stopFromBot(SniperBot from) {
-        class_310.method_1551().execute(() -> {
+        MinecraftClient.getInstance().execute(() -> {
             if (this.bot == from && this.isEnabled()) {
                 this.setEnabled(false);
             }
@@ -119,11 +119,11 @@ public final class AhSniperModule extends ClientModule {
         SniperBot stopped = this.bot;
         this.bot = null;
         this.worker.stop();
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
         if (stopped != null && player != null) {
-            if (player.field_7512 != player.field_7498) {
-                player.method_7346();
+            if (player.currentScreenHandler != player.playerScreenHandler) {
+                player.closeHandledScreen();
             } else {
                 Dialogs.close(mc);
             }
@@ -135,8 +135,8 @@ public final class AhSniperModule extends ClientModule {
     @EventHandler
     public void onPacket(PacketReceiveNettyEvent event) {
         SniperBot current = this.bot;
-        if (current != null && event.packet instanceof class_7439 chat && chat.comp_763() != null) {
-            current.onChat(chat.comp_763().getString());
+        if (current != null && event.packet instanceof GameMessageS2CPacket chat && chat.content() != null) {
+            current.onChat(chat.content().getString());
         }
     }
 

@@ -33,13 +33,13 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.class_11908;
-import net.minecraft.class_2960;
-import net.minecraft.class_304;
-import net.minecraft.class_310;
-import net.minecraft.class_3414;
-import net.minecraft.class_304.class_11900;
-import net.minecraft.class_3675.class_307;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.KeyBinding.Category;
+import net.minecraft.client.util.InputUtil.Type;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,10 +47,10 @@ import org.slf4j.LoggerFactory;
 @Environment(EnvType.CLIENT)
 public final class AnubisClientMod implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger("Anubis");
-    public static final class_2960 SPAWNER_NOTIFY_SOUND_ID = class_2960.method_60655("anubis", "spawner_notify");
-    public static final class_3414 SPAWNER_NOTIFY_SOUND = class_3414.method_47908(SPAWNER_NOTIFY_SOUND_ID);
-    public static final class_11900 KEY_CATEGORY = class_11900.method_74698(class_2960.method_60655("anubis", "controls"));
-    private static class_304 openGuiKey;
+    public static final Identifier SPAWNER_NOTIFY_SOUND_ID = Identifier.of("anubis", "spawner_notify");
+    public static final SoundEvent SPAWNER_NOTIFY_SOUND = SoundEvent.of(SPAWNER_NOTIFY_SOUND_ID);
+    public static final Category KEY_CATEGORY = Category.create(Identifier.of("anubis", "controls"));
+    private static KeyBinding openGuiKey;
     private final ModuleKeybinds keybinds = new ModuleKeybinds();
     private static final Object LEAK_TRACKER_OWNER = new Object();
     private static final Object PLAYER_BYPASS_TRACKER_OWNER = new Object();
@@ -82,7 +82,7 @@ public final class AnubisClientMod implements ClientModInitializer {
             ProtectedChunkStore.get().flushAndWait();
             StreamOverlay.stop();
         });
-        openGuiKey = KeyBindingHelper.registerKeyBinding(new class_304("key.anubis.open_gui", class_307.field_1668, 344, KEY_CATEGORY));
+        openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.anubis.open_gui", Type.KEYSYM, 344, KEY_CATEGORY));
         ModuleConfigStore.getInstance().load();
         AddonManager.configLoaded();
         ClientTickEvents.END_CLIENT_TICK
@@ -90,11 +90,11 @@ public final class AnubisClientMod implements ClientModInitializer {
                 client -> {
                     ModuleConfigStore.getInstance().applyPendingEnabled();
 
-                    while (openGuiKey.method_1436()) {
-                        if (client.field_1755 instanceof ImGuiScreen) {
-                            client.method_1507(null);
+                    while (openGuiKey.wasPressed()) {
+                        if (client.currentScreen instanceof ImGuiScreen) {
+                            client.setScreen(null);
                         } else {
-                            client.method_1507(new ImGuiScreen());
+                            client.setScreen(new ImGuiScreen());
                         }
                     }
 
@@ -102,25 +102,25 @@ public final class AnubisClientMod implements ClientModInitializer {
                         .update(
                             ModuleRegistry.all(),
                             AnubisClientMod::isBoundKeyDown,
-                            client.field_1755 == null && client.method_1569() && client.field_1724 != null
+                            client.currentScreen == null && client.isWindowFocused() && client.player != null
                         );
                     ModuleConfigStore.getInstance().tickAutosave();
                 }
             );
     }
 
-    public static boolean isGuiKey(long window, class_11908 event) {
-        return openGuiKey != null && window == class_310.method_1551().method_22683().method_4490() && openGuiKey.method_1417(event);
+    public static boolean isGuiKey(long window, KeyInput event) {
+        return openGuiKey != null && window == MinecraftClient.getInstance().getWindow().getHandle() && openGuiKey.matchesKey(event);
     }
 
     public static boolean toggleGuiFromKey() {
-        class_310 client = class_310.method_1551();
-        if (client.field_1755 == null) {
-            client.method_1507(new ImGuiScreen());
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.currentScreen == null) {
+            client.setScreen(new ImGuiScreen());
             return true;
         } else {
-            if (client.field_1755 instanceof ImGuiScreen gui && !gui.capturesKeys()) {
-                client.method_1507(null);
+            if (client.currentScreen instanceof ImGuiScreen gui && !gui.capturesKeys()) {
+                client.setScreen(null);
             }
 
             return false;
@@ -128,14 +128,14 @@ public final class AnubisClientMod implements ClientModInitializer {
     }
 
     public static void dropGuiClicks() {
-        while (openGuiKey.method_1436()) {
+        while (openGuiKey.wasPressed()) {
         }
     }
 
     private static boolean isBoundKeyDown(int key) {
-        class_310 client = class_310.method_1551();
+        MinecraftClient client = MinecraftClient.getInstance();
         return key >= 1000
-            ? GLFW.glfwGetMouseButton(client.method_22683().method_4490(), key - 1000) == 1
-            : AnubisKeyPolling.isKeyDown(client.method_22683(), key);
+            ? GLFW.glfwGetMouseButton(client.getWindow().getHandle(), key - 1000) == 1
+            : AnubisKeyPolling.isKeyDown(client.getWindow(), key);
     }
 }

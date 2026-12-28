@@ -2,11 +2,11 @@ package net.anubis.client.util.playerbypass;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2806;
-import net.minecraft.class_2818;
-import net.minecraft.class_2826;
-import net.minecraft.class_638;
-import net.minecraft.class_4970.class_4971;
+import net.minecraft.block.AbstractBlock.AbstractBlockState;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.WorldChunk;
 
 @Environment(EnvType.CLIENT)
 final class DarkSectionCheck {
@@ -15,7 +15,7 @@ final class DarkSectionCheck {
     private DarkSectionCheck() {
     }
 
-    static boolean airlessAround(class_638 level, int chunkX, int sectionY, int chunkZ) {
+    static boolean airlessAround(ClientWorld level, int chunkX, int sectionY, int chunkZ) {
         if (!airless(level, chunkX, sectionY, chunkZ)) {
             return false;
         } else {
@@ -29,22 +29,22 @@ final class DarkSectionCheck {
         }
     }
 
-    private static boolean airless(class_638 level, int chunkX, int sectionY, int chunkZ) {
-        if (sectionY >= level.method_32891() && sectionY <= level.method_31597()) {
-            class_2818 chunk = level.method_2935().method_2857(chunkX, chunkZ, class_2806.field_12803, false);
+    private static boolean airless(ClientWorld level, int chunkX, int sectionY, int chunkZ) {
+        if (sectionY >= level.getBottomSectionCoord() && sectionY <= level.getTopSectionCoord()) {
+            WorldChunk chunk = level.getChunkManager().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
             if (chunk == null) {
                 return false;
             } else {
-                class_2826 section = chunk.method_38259(chunk.method_31603(sectionY));
-                if (section.method_38292()) {
+                ChunkSection section = chunk.getSection(chunk.sectionCoordToIndex(sectionY));
+                if (section.isEmpty()) {
                     return false;
-                } else if (!section.method_12265().method_19526(class_4971::method_26215)) {
+                } else if (!section.getBlockStateContainer().hasAny(AbstractBlockState::isAir)) {
                     return true;
                 } else {
                     for (int y = 0; y < 16; y++) {
                         for (int z = 0; z < 16; z++) {
                             for (int x = 0; x < 16; x++) {
-                                if (section.method_12254(x, y, z).method_26215()) {
+                                if (section.getBlockState(x, y, z).isAir()) {
                                     return false;
                                 }
                             }

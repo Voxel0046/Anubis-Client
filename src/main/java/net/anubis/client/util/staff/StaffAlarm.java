@@ -3,13 +3,13 @@ package net.anubis.client.util.staff;
 import java.util.ArrayDeque;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1109;
-import net.minecraft.class_1113;
-import net.minecraft.class_1144;
-import net.minecraft.class_310;
-import net.minecraft.class_3414;
-import net.minecraft.class_3417;
-import net.minecraft.class_3419;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.client.sound.SoundManager;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 
 @Environment(EnvType.CLIENT)
 public final class StaffAlarm {
@@ -30,7 +30,7 @@ public final class StaffAlarm {
     private float volume;
     private int ticksLeft;
     private int step;
-    private final ArrayDeque<class_1113> ringing = new ArrayDeque<>(8);
+    private final ArrayDeque<SoundInstance> ringing = new ArrayDeque<>(8);
 
     public void start(String mode, float seconds, float volume) {
         if (mode != null && !"Off".equals(mode) && !(volume <= 0.0F) && !(seconds <= 0.0F)) {
@@ -65,9 +65,9 @@ public final class StaffAlarm {
         this.ticksLeft = 0;
         this.step = 0;
         if (!this.ringing.isEmpty()) {
-            class_1144 sounds = class_310.method_1551().method_1483();
+            SoundManager sounds = MinecraftClient.getInstance().getSoundManager();
             if (sounds != null) {
-                this.ringing.forEach(sounds::method_4870);
+                this.ringing.forEach(sounds::stop);
             }
 
             this.ringing.clear();
@@ -79,39 +79,39 @@ public final class StaffAlarm {
     }
 
     private void play(int note) {
-        class_1144 sounds = class_310.method_1551().method_1483();
+        SoundManager sounds = MinecraftClient.getInstance().getSoundManager();
         if (sounds == null) {
             return;
         }
-        class_3414 sound;
+        SoundEvent sound;
         float pitch;
         switch (this.mode) {
             case "Beep" -> {
-                sound = (class_3414) class_3417.field_18311.comp_349();
+                sound = (SoundEvent) SoundEvents.BLOCK_NOTE_BLOCK_BIT.value();
                 pitch = 1.6F;
             }
             case "Bell" -> {
-                sound = class_3417.field_17265;
+                sound = SoundEvents.BLOCK_BELL_USE;
                 pitch = 1.0F;
             }
             case "Guardian" -> {
-                sound = class_3417.field_15203;
+                sound = SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE;
                 pitch = 1.0F;
             }
             default -> {
-                sound = (class_3414) class_3417.field_14622.comp_349();
+                sound = (SoundEvent) SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();
                 pitch = note % 2 == 0 ? 1.5F : 1.0F;
             }
         }
-        class_1109 instance = new class_1109(
-            sound.comp_3319(),
-            class_3419.field_15250,
+        PositionedSoundInstance instance = new PositionedSoundInstance(
+            sound.id(),
+            SoundCategory.MASTER,
             this.volume,
             pitch,
-            class_1113.method_43221(),
+            SoundInstance.createRandom(),
             false,
             0,
-            class_1113.class_1114.field_5478,
+            SoundInstance.AttenuationType.NONE,
             0.0,
             0.0,
             0.0,
@@ -121,7 +121,7 @@ public final class StaffAlarm {
             this.ringing.removeFirst();
         }
         this.ringing.addLast(instance);
-        sounds.method_4873(instance);
+        sounds.play(instance);
     }
 
     private static int interval(String mode) {

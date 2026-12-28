@@ -6,7 +6,7 @@ import net.anubis.client.config.ThemeStore;
 import net.anubis.client.gui.EgyptDraw;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_156;
+import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
 public final class CommunityPopup {
@@ -84,7 +84,7 @@ public final class CommunityPopup {
     }
 
     private void join() {
-        class_156.method_668().method_670("https://discord.gg/anubis");
+        Util.getOperatingSystem().open("https://discord.gg/anubis");
         this.answered();
     }
 

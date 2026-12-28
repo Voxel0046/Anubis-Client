@@ -110,7 +110,7 @@ public final class LyricsService implements AutoCloseable {
                     if (!this.closed && this.pending.add(key)) {
                         try {
                             this.worker.execute(() -> this.resolve(key, query));
-                        } catch (RejectedExecutionException var9) {
+                        } catch (RejectedExecutionException ignored) {
                             this.pending.remove(key);
                         }
                     }
@@ -203,15 +203,15 @@ public final class LyricsService implements AutoCloseable {
                     this.memory.put(key, new LyricsService.Memo(offline, System.currentTimeMillis() + 60000L));
                 }
             }
-        } catch (InterruptedException var35) {
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
             return;
-        } catch (IOException var36) {
-            LOGGER.debug("[Anubis] Lyrics lookup for \"{}\" failed: {}", query.title(), var36.toString());
+        } catch (IOException e) {
+            LOGGER.debug("[Anubis] Lyrics lookup for \"{}\" failed: {}", query.title(), e.toString());
             this.remember(key, stored != null ? Lyrics.of(stored.track()) : Lyrics.UNAVAILABLE, this.retryAt());
             return;
-        } catch (RuntimeException var37) {
-            LOGGER.debug("[Anubis] Lyrics lookup for \"" + query.title() + "\" failed", var37);
+        } catch (RuntimeException e) {
+            LOGGER.debug("[Anubis] Lyrics lookup for \"" + query.title() + "\" failed", e);
             this.remember(key, Lyrics.UNAVAILABLE, this.retryAt());
             return;
         } finally {
@@ -243,9 +243,9 @@ public final class LyricsService implements AutoCloseable {
                         }
                     }
                 }
-            } catch (IOException var7) {
+            } catch (IOException e) {
                 if (fallback == null) {
-                    throw var7;
+                    throw e;
                 }
 
                 return new LyricsService.Found(fallback, false);
@@ -326,14 +326,14 @@ public final class LyricsService implements AutoCloseable {
 
         try {
             return call.get(REQUEST_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException var6) {
+        } catch (TimeoutException ignored) {
             call.cancel(true);
             throw new HttpTimeoutException("LRCLIB did not answer within " + REQUEST_TIMEOUT.toMillis() + " ms");
-        } catch (InterruptedException var7) {
+        } catch (InterruptedException e) {
             call.cancel(true);
-            throw var7;
-        } catch (ExecutionException var8) {
-            Throwable cause = var8.getCause();
+            throw e;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
             if (cause instanceof IOException io) {
                 throw io;
             } else {
@@ -415,8 +415,8 @@ public final class LyricsService implements AutoCloseable {
     private static JsonElement json(String body) throws IOException {
         try {
             return LrclibTrack.parse(body);
-        } catch (JsonParseException var2) {
-            throw new IOException("LRCLIB sent malformed JSON", var2);
+        } catch (JsonParseException e) {
+            throw new IOException("LRCLIB sent malformed JSON", e);
         }
     }
 
@@ -427,10 +427,10 @@ public final class LyricsService implements AutoCloseable {
             long millis;
             try {
                 millis = Long.parseLong(value) * 1000L;
-            } catch (NumberFormatException var7) {
+            } catch (NumberFormatException ignored) {
                 try {
                     millis = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - System.currentTimeMillis();
-                } catch (DateTimeParseException var6) {
+                } catch (DateTimeParseException ignored2) {
                     millis = 30000L;
                 }
             }
@@ -452,7 +452,7 @@ public final class LyricsService implements AutoCloseable {
     private static Path defaultCacheDir() {
         try {
             return FabricLoader.getInstance().getConfigDir().resolve("anubis").resolve("lyrics-cache");
-        } catch (LinkageError | RuntimeException var1) {
+        } catch (LinkageError | RuntimeException ignored) {
             return null;
         }
     }
@@ -464,7 +464,7 @@ public final class LyricsService implements AutoCloseable {
                 .getModContainer("anubisplus")
                 .map(container -> container.getMetadata().getVersion().getFriendlyString())
                 .orElse("dev");
-        } catch (LinkageError | RuntimeException var2) {
+        } catch (LinkageError | RuntimeException ignored) {
             version = "dev";
         }
 

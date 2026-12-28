@@ -11,12 +11,12 @@ import net.anubis.client.module.setting.NumberSetting;
 import net.anubis.client.util.pvp.InputControl;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12125;
-import net.minecraft.class_1297;
-import net.minecraft.class_1309;
-import net.minecraft.class_1657;
-import net.minecraft.class_310;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.component.type.PiercingWeaponComponent;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 
 @Environment(EnvType.CLIENT)
 public final class WTapRecodeModule extends ClientModule {
@@ -37,25 +37,25 @@ public final class WTapRecodeModule extends ClientModule {
         this.taps = 0;
     }
 
-    public void beforeAttack(class_1657 player, class_1297 target) {
-        class_746 self = class_310.method_1551().field_1724;
+    public void beforeAttack(PlayerEntity player, Entity target) {
+        ClientPlayerEntity self = MinecraftClient.getInstance().player;
         this.sprintHit = player == self
-            && self.method_5624()
+            && self.isSprinting()
             && MeleeAttacks.charge(self) > 0.9F
-            && target instanceof class_1309
-            && self.field_3913.field_54155.comp_3159();
+            && target instanceof LivingEntity
+            && self.input.playerInput.forward();
     }
 
     public void afterAttack() {
         if (this.sprintHit) {
-            this.start(class_310.method_1551().field_1724);
+            this.start(MinecraftClient.getInstance().player);
         }
     }
 
     public void afterStab() {
-        class_746 player = class_310.method_1551().field_1724;
-        if (player.method_5624() && player.field_3913.field_54155.comp_3159()) {
-            if (MeleeAttacks.stabTarget(player, entity -> class_12125.method_75244(player, entity)) != null) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player.isSprinting() && player.input.playerInput.forward()) {
+            if (MeleeAttacks.stabTarget(player, entity -> PiercingWeaponComponent.canHit(player, entity)) != null) {
                 this.start(player);
             }
         }
@@ -65,19 +65,19 @@ public final class WTapRecodeModule extends ClientModule {
         priority = EventPriority.HIGH
     )
     public void onTick(TickEvent event) {
-        class_746 player = class_310.method_1551().field_1724;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             this.taps = 0;
         } else {
-            if (this.taps > 0 && player.field_6012 != this.tapTick) {
+            if (this.taps > 0 && player.age != this.tapTick) {
                 this.apply();
             }
         }
     }
 
-    private void start(class_746 player) {
+    private void start(ClientPlayerEntity player) {
         this.taps = this.hold.getInt();
-        this.tapTick = player.field_6012;
+        this.tapTick = player.age;
         this.apply();
     }
 

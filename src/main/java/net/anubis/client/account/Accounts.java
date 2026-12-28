@@ -23,9 +23,9 @@ import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_156;
-import net.minecraft.class_310;
-import net.minecraft.class_4844;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.Util;
+import net.minecraft.util.Uuids;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,7 +64,7 @@ public final class Accounts {
     }
 
     public Account active() {
-        String sessionUuid = class_310.method_1551().method_1548().method_44717().toString();
+        String sessionUuid = MinecraftClient.getInstance().getSession().getUuidOrNull().toString();
         List<Account> all = this.list();
         String lastSwitched = this.activeId;
 
@@ -142,13 +142,13 @@ public final class Accounts {
     }
 
     private static Credentials offline(String name) {
-        return new Credentials(name, class_4844.method_43344(name), "", "");
+        return new Credentials(name, Uuids.getOfflinePlayerUuid(name), "", "");
     }
 
     private Credentials microsoftBrowserSignIn() throws InterruptedException {
         this.microsoftSignIn = Thread.currentThread();
 
-        Credentials var3;
+        Credentials credentials2;
         try {
             MicrosoftLogin.DeviceCode code = MicrosoftLogin.requestDeviceCode();
             this.status = "Waiting for Microsoft sign-in in your browser... (code "
@@ -156,15 +156,15 @@ public final class Accounts {
                 + " at "
                 + code.verificationUri().replaceFirst("^https?://", "")
                 + ")";
-            class_156.method_668().method_670(code.directUri());
+            Util.getOperatingSystem().open(code.directUri());
             MicrosoftLogin.MsaToken token = MicrosoftLogin.awaitApproval(code);
             this.status = "Signing in to Xbox Live...";
-            var3 = MicrosoftLogin.minecraft(token);
+            credentials2 = MicrosoftLogin.minecraft(token);
         } finally {
             this.microsoftSignIn = null;
         }
 
-        return var3;
+        return credentials2;
     }
 
     private CompletableFuture<Account> signIn(AccountType type, String savedId, String progress, Accounts.SignIn blocking) {
@@ -189,15 +189,15 @@ public final class Accounts {
             try {
                 Credentials credentials = blocking.run();
                 GameSession.Prepared prepared = this.session.prepare(type, credentials);
-                class_310.method_1551().execute(() -> this.finish(type, savedId, credentials, prepared, result));
-            } catch (InterruptedException var7) {
+                MinecraftClient.getInstance().execute(() -> this.finish(type, savedId, credentials, prepared, result));
+            } catch (InterruptedException ignored) {
                 this.settleLater(result, null, new AccountException(type == AccountType.MICROSOFT ? "Microsoft sign-in cancelled" : "Login cancelled"));
-            } catch (AccountException var8) {
-                LOGGER.warn("[Anubis] {} login failed: {}", type.label(), var8.getMessage());
-                this.settleLater(result, null, var8);
-            } catch (RuntimeException var9) {
-                LOGGER.warn("[Anubis] {} login failed", type.label(), var9);
-                this.settleLater(result, null, new AccountException("Login failed: " + var9.getMessage(), var9));
+            } catch (AccountException ex) {
+                LOGGER.warn("[Anubis] {} login failed: {}", type.label(), ex.getMessage());
+                this.settleLater(result, null, ex);
+            } catch (RuntimeException ex) {
+                LOGGER.warn("[Anubis] {} login failed", type.label(), ex);
+                this.settleLater(result, null, new AccountException("Login failed: " + ex.getMessage(), ex));
             }
         });
         return result;
@@ -214,9 +214,9 @@ public final class Accounts {
         } else {
             try {
                 this.session.apply(prepared);
-            } catch (RuntimeException var9) {
-                LOGGER.error("[Anubis] Switching the session to {} failed", account, var9);
-                this.settle(result, null, new AccountException("Couldn't switch the game to " + credentials.name() + ": " + var9.getMessage(), var9));
+            } catch (RuntimeException ex) {
+                LOGGER.error("[Anubis] Switching the session to {} failed", account, ex);
+                this.settle(result, null, new AccountException("Couldn't switch the game to " + credentials.name() + ": " + ex.getMessage(), ex));
                 return;
             }
 
@@ -228,7 +228,7 @@ public final class Accounts {
     }
 
     private void settleLater(CompletableFuture<Account> result, Account account, AccountException error) {
-        class_310.method_1551().execute(() -> this.settle(result, account, error));
+        MinecraftClient.getInstance().execute(() -> this.settle(result, account, error));
     }
 
     private void settle(CompletableFuture<Account> result, Account account, AccountException error) {
@@ -279,8 +279,8 @@ public final class Accounts {
     }
 
     private static boolean inGame() {
-        class_310 mc = class_310.method_1551();
-        return mc.field_1687 != null || mc.method_1562() != null;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return mc.world != null || mc.getNetworkHandler() != null;
     }
 
     private <T> CompletableFuture<T> failed(String message) {
@@ -323,40 +323,27 @@ public final class Accounts {
             this.loaded = true;
             Path path = configPath();
             if (Files.isRegularFile(path)) {
-                try {
-                    label101: {
-                        try (Reader reader = Files.newBufferedReader(path)) {
-                            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                            int version = root.has("version") ? root.get("version").getAsInt() : 0;
-                            if (version > 1) {
-                                this.readOnly = true;
-                                LOGGER.warn("[Anubis] Account list version {} is newer than supported {}; skipping load", version, 1);
-                                return;
-                            }
+                try (Reader reader = Files.newBufferedReader(path)) {
+                    JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                    int version = root.has("version") ? root.get("version").getAsInt() : 0;
+                    if (version > 1) {
+                        this.readOnly = true;
+                        LOGGER.warn("[Anubis] Account list version {} is newer than supported {}; skipping load", version, 1);
+                        return;
+                    }
 
-                            if (root.has("accounts") && root.get("accounts").isJsonArray()) {
-                                Iterator var5 = root.getAsJsonArray("accounts").iterator();
-
-                                while (true) {
-                                    if (!var5.hasNext()) {
-                                        break label101;
-                                    }
-
-                                    JsonElement element = (JsonElement)var5.next();
-                                    if (element.isJsonObject()) {
-                                        Account account = read(element.getAsJsonObject());
-                                        if (account != null) {
-                                            this.accounts.add(account);
-                                        }
-                                    }
+                    if (root.has("accounts") && root.get("accounts").isJsonArray()) {
+                        for (JsonElement element : root.getAsJsonArray("accounts")) {
+                            if (element.isJsonObject()) {
+                                Account account = read(element.getAsJsonObject());
+                                if (account != null) {
+                                    this.accounts.add(account);
                                 }
                             }
                         }
-
-                        return;
                     }
-                } catch (RuntimeException | IOException var10) {
-                    LOGGER.warn("[Anubis] Failed to load the account list; preserving the file", var10);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load the account list; preserving the file", e);
                     this.accounts.clear();
                     this.readOnly = true;
                 }
@@ -389,7 +376,7 @@ public final class Accounts {
 
             if (type == AccountType.CRACKED ? VALID_NAME.matcher(name).matches() : token != null && !token.isEmpty()) {
                 if (type == AccountType.CRACKED) {
-                    uuid = class_4844.method_43344(name).toString();
+                    uuid = Uuids.getOfflinePlayerUuid(name).toString();
                 }
 
                 return new Account(
@@ -433,11 +420,11 @@ public final class Accounts {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var9) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var11) {
-                LOGGER.warn("[Anubis] Failed to save the account list", var11);
+            } catch (IOException ex) {
+                LOGGER.warn("[Anubis] Failed to save the account list", ex);
             }
         }
     }

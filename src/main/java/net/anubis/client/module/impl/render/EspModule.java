@@ -21,17 +21,17 @@ import net.anubis.client.util.StableTopK;
 import net.anubis.client.util.TracerEngine;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_12179;
-import net.minecraft.class_12180;
-import net.minecraft.class_1297;
-import net.minecraft.class_1308;
-import net.minecraft.class_1309;
-import net.minecraft.class_1569;
-import net.minecraft.class_1657;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_310;
-import net.minecraft.class_638;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.DrawStyle;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 
 @Environment(EnvType.CLIENT)
 public final class EspModule extends ClientModule {
@@ -59,11 +59,11 @@ public final class EspModule extends ClientModule {
     private final ColorSetting sAnimalColor = this.addSetting("animal-color", new ColorSetting("Passive Color", -13577896));
     private final NumberSetting sFillAlpha = this.addSetting("fill-alpha", new NumberSetting("Fill Alpha", 0.3F, 0.0F, 1.0F).step(0.05F));
     private final NumberSetting sLineWidth = this.addSetting("line-width", new NumberSetting("Line Width", 1.5F, 0.5F, 5.0F).step(0.5F));
-    private final Map<class_1297, Integer> glowing = new IdentityHashMap<>();
+    private final Map<Entity, Integer> glowing = new IdentityHashMap<>();
     private final StableTopK<EspModule.Target> mobileTargets = new StableTopK<>(PRIORITY);
-    private final Map<Integer, class_12179> mobileStyles = new HashMap<>();
+    private final Map<Integer, DrawStyle> mobileStyles = new HashMap<>();
     private long glowFrame = -1L;
-    private class_638 glowLevel;
+    private ClientWorld glowLevel;
 
     public EspModule() {
         super("esp", "ESP", "Highlights players, hostile and passive mobs with outlines, boxes and tracers.", ModuleCategory.RENDER);
@@ -85,18 +85,18 @@ public final class EspModule extends ClientModule {
         this.resetGlow();
     }
 
-    public static boolean shouldGlow(class_1297 entity) {
+    public static boolean shouldGlow(Entity entity) {
         EspModule module = instance;
         return module != null && module.isEnabled() && module.sShape.is("Glow") ? module.glowing().containsKey(entity) : false;
     }
 
-    public static int glowColor(class_1297 entity) {
+    public static int glowColor(Entity entity) {
         EspModule module = instance;
         Integer color = module == null ? null : module.glowing().get(entity);
         return (color == null ? 16777215 : color) & 16777215;
     }
 
-    private Map<class_1297, Integer> glowing() {
+    private Map<Entity, Integer> glowing() {
         long frame = Render3DEvent.frame();
         if (frame != this.glowFrame) {
             this.glowFrame = frame;
@@ -112,7 +112,7 @@ public final class EspModule extends ClientModule {
 
     @EventHandler
     public void onTick(TickEvent event) {
-        class_638 level = class_310.method_1551().field_1687;
+        ClientWorld level = MinecraftClient.getInstance().world;
         if (level != this.glowLevel || !this.sShape.is("Glow")) {
             this.resetGlow();
         }
@@ -143,38 +143,38 @@ public final class EspModule extends ClientModule {
 
             for (EspModule.Target target : this.targets(event.partialTick)) {
                 int color = this.colorFor(target);
-                class_238 bounds = mobile ? interpolatedBox(target.entity(), target.interpolated()) : interpolatedBox(target.entity(), event.partialTick);
+                Box bounds = mobile ? interpolatedBox(target.entity(), target.interpolated()) : interpolatedBox(target.entity(), event.partialTick);
                 if (box) {
                     int fill = color & 16777215 | fillAlpha << 24;
-                    class_12179 style = mobile ? this.mobileStyles.get(color) : null;
+                    DrawStyle style = mobile ? this.mobileStyles.get(color) : null;
                     if (style == null) {
                         style = switch (shape) {
-                            case "Fill" -> class_12179.method_75539(fill);
-                            case "Both" -> class_12179.method_75537(color, lineWidth, fill);
-                            default -> class_12179.method_75536(color, lineWidth);
+                            case "Fill" -> DrawStyle.filled(fill);
+                            case "Both" -> DrawStyle.filledAndStroked(color, lineWidth, fill);
+                            default -> DrawStyle.stroked(color, lineWidth);
                         };
                         if (mobile) {
                             this.mobileStyles.put(color, style);
                         }
                     }
 
-                    class_12180.method_75541(bounds, style).method_75533();
+                    GizmoDrawing.box(bounds, style).ignoreOcclusion();
                 }
 
                 if (tracers) {
-                    TracerEngine.draw(bounds.method_1005(), this.sCustomTracerColor.get() ? this.sTracerColor.argb() : color);
+                    TracerEngine.draw(bounds.getCenter(), this.sCustomTracerColor.get() ? this.sTracerColor.argb() : color);
                 }
             }
         }
     }
 
     private List<EspModule.Target> targets(float partialTick) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 != null && mc.field_1724 != null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null && mc.player != null) {
             int max = Math.max(1, Math.min(96, this.sMaxEntities.getInt()));
             float range = Math.max(1.0F, this.sRange.get());
             double rangeSq = (double)range * range;
-            class_243 eye = mc.field_1724.method_5836(partialTick);
+            Vec3d eye = mc.player.getCameraPosVec(partialTick);
             boolean mobile = MobilePerformance.active();
             if (mobile) {
                 this.mobileTargets.reset(max);
@@ -182,15 +182,15 @@ public final class EspModule extends ClientModule {
 
             List<EspModule.Target> result = mobile ? null : new ArrayList<>();
 
-            for (class_1297 entity : mc.field_1687.method_18112()) {
+            for (Entity entity : mc.world.getEntities()) {
                 EspModule.Group group = groupOf(entity);
                 if (group != null
                     && this.shown(group)
-                    && (entity != mc.field_1724 || !this.sIgnoreSelf.get())
+                    && (entity != mc.player || !this.sIgnoreSelf.get())
                     && !isGone(entity)
-                    && !(entity instanceof class_1657 player && player.method_7325())) {
-                    class_243 interpolated = entity.method_30950(partialTick);
-                    double distanceSq = interpolated.method_1025(eye);
+                    && !(entity instanceof PlayerEntity player && player.isSpectator())) {
+                    Vec3d interpolated = entity.getLerpedPos(partialTick);
+                    double distanceSq = interpolated.squaredDistanceTo(eye);
                     if (!(distanceSq > rangeSq)) {
                         EspModule.Target target = new EspModule.Target(entity, group, distanceSq, mobile ? interpolated : null);
                         if (mobile) {
@@ -215,17 +215,17 @@ public final class EspModule extends ClientModule {
         }
     }
 
-    private static boolean isGone(class_1297 entity) {
-        return entity.method_31481() || entity instanceof class_1309 living && living.method_29504();
+    private static boolean isGone(Entity entity) {
+        return entity.isRemoved() || entity instanceof LivingEntity living && living.isDead();
     }
 
-    private static EspModule.Group groupOf(class_1297 entity) {
-        if (entity instanceof class_1657) {
+    private static EspModule.Group groupOf(Entity entity) {
+        if (entity instanceof PlayerEntity) {
             return EspModule.Group.PLAYER;
-        } else if (entity instanceof class_1569) {
+        } else if (entity instanceof Monster) {
             return EspModule.Group.HOSTILE;
         } else {
-            return entity instanceof class_1308 ? EspModule.Group.PASSIVE : null;
+            return entity instanceof MobEntity ? EspModule.Group.PASSIVE : null;
         }
     }
 
@@ -240,7 +240,7 @@ public final class EspModule extends ClientModule {
     private int colorFor(EspModule.Target target) {
         return switch (target.group()) {
             case PLAYER -> {
-                if (this.sFriends.get() && target.entity() instanceof class_1657 player && FriendStore.getInstance().isFriend(player.method_7334().name())) {
+                if (this.sFriends.get() && target.entity() instanceof PlayerEntity player && FriendStore.getInstance().isFriend(player.getGameProfile().name())) {
                     yield this.sFriendColor.argb();
                 }
 
@@ -251,20 +251,20 @@ public final class EspModule extends ClientModule {
         };
     }
 
-    private static class_238 interpolatedBox(class_1297 entity, float partialTick) {
-        class_243 current = entity.method_73189();
-        class_243 interpolated = entity.method_30950(partialTick);
-        return entity.method_5829()
-            .method_989(
-                interpolated.field_1352 - current.field_1352, interpolated.field_1351 - current.field_1351, interpolated.field_1350 - current.field_1350
+    private static Box interpolatedBox(Entity entity, float partialTick) {
+        Vec3d current = entity.getEntityPos();
+        Vec3d interpolated = entity.getLerpedPos(partialTick);
+        return entity.getBoundingBox()
+            .offset(
+                interpolated.x - current.x, interpolated.y - current.y, interpolated.z - current.z
             );
     }
 
-    private static class_238 interpolatedBox(class_1297 entity, class_243 interpolated) {
-        class_243 current = entity.method_73189();
-        return entity.method_5829()
-            .method_989(
-                interpolated.field_1352 - current.field_1352, interpolated.field_1351 - current.field_1351, interpolated.field_1350 - current.field_1350
+    private static Box interpolatedBox(Entity entity, Vec3d interpolated) {
+        Vec3d current = entity.getEntityPos();
+        return entity.getBoundingBox()
+            .offset(
+                interpolated.x - current.x, interpolated.y - current.y, interpolated.z - current.z
             );
     }
 
@@ -276,6 +276,6 @@ public final class EspModule extends ClientModule {
     }
 
     @Environment(EnvType.CLIENT)
-    private record Target(class_1297 entity, EspModule.Group group, double distanceSq, class_243 interpolated) {
+    private record Target(Entity entity, EspModule.Group group, double distanceSq, Vec3d interpolated) {
     }
 }

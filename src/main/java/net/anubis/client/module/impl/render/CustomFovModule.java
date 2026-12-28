@@ -5,7 +5,7 @@ import net.anubis.client.module.ModuleCategory;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 public final class CustomFovModule extends ClientModule {
@@ -56,13 +56,13 @@ public final class CustomFovModule extends ClientModule {
     }
 
     private static void scheduleTerrainUpdate() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         if (mc != null) {
-            if (!mc.method_18854()) {
+            if (!mc.isOnThread()) {
                 mc.execute(CustomFovModule::scheduleTerrainUpdate);
             } else {
-                if (mc.field_1687 != null && mc.field_1769 != null) {
-                    mc.field_1769.method_3292();
+                if (mc.world != null && mc.worldRenderer != null) {
+                    mc.worldRenderer.scheduleTerrainUpdate();
                 }
             }
         }

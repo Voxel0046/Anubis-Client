@@ -156,7 +156,7 @@ public final class HudTheme {
                 } else {
                     return false;
                 }
-            } catch (RuntimeException var4) {
+            } catch (RuntimeException ignored) {
                 return false;
             }
         } else {
@@ -214,8 +214,8 @@ public final class HudTheme {
                         this.readOnly = true;
                         LOGGER.warn("[Anubis] HUD theme version {} is newer than supported {}; skipping load", version, 1);
                     }
-                } catch (RuntimeException | IOException var7) {
-                    LOGGER.warn("[Anubis] Failed to load HUD theme; preserving the file", var7);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load HUD theme; preserving the file", e);
                     this.readOnly = true;
                 }
             }
@@ -239,11 +239,11 @@ public final class HudTheme {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var8) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var10) {
-                LOGGER.warn("[Anubis] Failed to save HUD theme", var10);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save HUD theme", e);
             }
         }
     }

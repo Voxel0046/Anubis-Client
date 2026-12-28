@@ -154,8 +154,8 @@ final class GifAnimation {
                 gif.decode(outW, outH, frames, this::offer);
                 return;
             }
-        } catch (RuntimeException | IOException var16) {
-            LOGGER.warn("[Anubis] Failed to load {}", this.name, var16);
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis] Failed to load {}", this.name, e);
             return;
         } finally {
             this.decoded = true;
@@ -176,7 +176,7 @@ final class GifAnimation {
                     return true;
                 }
             }
-        } catch (InterruptedException var5) {
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         }
 

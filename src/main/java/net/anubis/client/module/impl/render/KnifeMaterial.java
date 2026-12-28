@@ -2,8 +2,8 @@ package net.anubis.client.module.impl.render;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1799;
-import net.minecraft.class_7923;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 
 @Environment(EnvType.CLIENT)
 final class KnifeMaterial {
@@ -39,8 +39,8 @@ final class KnifeMaterial {
         }
     }
 
-    static KnifeMaterial of(class_1799 stack) {
-        return named(class_7923.field_41178.method_10221(stack.method_7909()).method_12832());
+    static KnifeMaterial of(ItemStack stack) {
+        return named(Registries.ITEM.getId(stack.getItem()).getPath());
     }
 
     static KnifeMaterial named(String path) {

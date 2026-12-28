@@ -666,14 +666,14 @@ public final class DuskWidgets {
         @FunctionalInterface
         @Environment(EnvType.CLIENT)
         public interface Content {
-            void draw(DuskWidgets var1, DuskWidgets.Dialog var2, float var3, float var4, float var5, float var6);
+            void draw(DuskWidgets duskWidgets, DuskWidgets.Dialog dialog2, float f2, float f3, float f4, float f5);
         }
     }
 
     @FunctionalInterface
     @Environment(EnvType.CLIENT)
     public interface Icon {
-        void draw(ImDrawList var1, float var2, float var3, float var4, int var5, float var6);
+        void draw(ImDrawList imDrawList, float f2, float f3, float f4, int val, float f5);
     }
 
     @Environment(EnvType.CLIENT)

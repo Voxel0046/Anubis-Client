@@ -78,19 +78,19 @@ public final class AnubisAndroidNative {
                             directory.toFile().deleteOnExit();
                             nativeFile.toFile().deleteOnExit();
                             properties.setProperty("imgui.library.path", directory.toString());
-                        } catch (RuntimeException | IOException var16) {
+                        } catch (RuntimeException | IOException e) {
                             try {
                                 Files.deleteIfExists(nativeFile);
                                 Files.deleteIfExists(directory);
-                            } catch (IOException var13) {
-                                var16.addSuppressed(var13);
+                            } catch (IOException suppressed) {
+                                e.addSuppressed(suppressed);
                             }
 
-                            throw var16;
+                            throw e;
                         }
                     }
-                } catch (RuntimeException | IOException var17) {
-                    throw failure("Cannot prepare Android ARM64 ImGui: " + var17.getMessage(), var17);
+                } catch (RuntimeException | IOException e) {
+                    throw failure("Cannot prepare Android ARM64 ImGui: " + e.getMessage(), e);
                 }
             } else {
                 throw failure("Unsupported Android architecture '" + arch + "'. This build requires an ARM64 device and a 64-bit Java runtime.", null);
@@ -162,8 +162,8 @@ public final class AnubisAndroidNative {
                 }
 
                 return Files.createTempDirectory(real, "anubis-imgui-arm64-");
-            } catch (SecurityException | IOException var5) {
-                failures.addSuppressed(var5);
+            } catch (SecurityException | IOException suppressed) {
+                failures.addSuppressed(suppressed);
             }
         }
 

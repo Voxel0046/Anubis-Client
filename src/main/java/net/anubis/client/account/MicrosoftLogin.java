@@ -197,8 +197,8 @@ final class MicrosoftLogin {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
             generator.initialize(new ECGenParameterSpec("secp256r1"));
             return generator.generateKeyPair();
-        } catch (GeneralSecurityException var1) {
-            throw new AccountException("This Java runtime can't create the key Xbox Live requires", var1);
+        } catch (GeneralSecurityException e) {
+            throw new AccountException("This Java runtime can't create the key Xbox Live requires", e);
         }
     }
 
@@ -235,8 +235,8 @@ final class MicrosoftLogin {
             headerOut.writeLong(stamp);
             headerOut.write(ecdsa.sign());
             return Base64.getEncoder().encodeToString(header.toByteArray());
-        } catch (GeneralSecurityException | IOException var10) {
-            throw new AccountException("Couldn't sign the Xbox Live request", var10);
+        } catch (GeneralSecurityException | IOException e) {
+            throw new AccountException("Couldn't sign the Xbox Live request", e);
         }
     }
 
@@ -286,7 +286,7 @@ final class MicrosoftLogin {
             long xerr;
             try {
                 xerr = Long.parseLong(code);
-            } catch (NumberFormatException var5) {
+            } catch (NumberFormatException ignored) {
                 return new AccountException("Xbox Live sign-in failed (" + code + ")");
             }
             return new AccountException(switch ((int)xerr) {

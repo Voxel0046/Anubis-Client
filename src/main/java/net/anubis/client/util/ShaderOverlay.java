@@ -1,6 +1,7 @@
 package net.anubis.client.util;
 
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -8,19 +9,18 @@ import java.lang.invoke.MethodType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_10366;
-import net.minecraft.class_11286;
-import net.minecraft.class_12075;
-import net.minecraft.class_12160;
-import net.minecraft.class_12180;
-import net.minecraft.class_12185;
-import net.minecraft.class_156;
-import net.minecraft.class_310;
-import net.minecraft.class_4184;
-import net.minecraft.class_4587;
-import net.minecraft.class_12180.class_12181;
-import net.minecraft.class_12185.class_12186;
-import net.minecraft.class_4597.class_4598;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RawProjectionMatrix;
+import net.minecraft.client.render.VertexConsumerProvider.Immediate;
+import net.minecraft.client.render.gizmo.GizmoDrawerImpl;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Util;
+import net.minecraft.world.debug.gizmo.GizmoCollectorImpl;
+import net.minecraft.world.debug.gizmo.GizmoCollectorImpl.Entry;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
+import net.minecraft.world.debug.gizmo.GizmoDrawing.CollectorScope;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
@@ -28,8 +28,8 @@ import org.joml.Quaternionf;
 @Environment(EnvType.CLIENT)
 public final class ShaderOverlay {
     private static final MethodHandle SHADER_PACK_IN_USE = irisProbe();
-    private static final class_12185 COLLECTOR = new class_12185();
-    private static class_11286 projectionBuffer;
+    private static final GizmoCollectorImpl COLLECTOR = new GizmoCollectorImpl();
+    private static RawProjectionMatrix projectionBuffer;
 
     private ShaderOverlay() {
     }
@@ -42,7 +42,7 @@ public final class ShaderOverlay {
                 Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                 Object instance = api.getMethod("getInstance").invoke(null);
                 return MethodHandles.publicLookup().findVirtual(api, "isShaderPackInUse", MethodType.methodType(boolean.class)).bindTo(instance);
-            } catch (RuntimeException | LinkageError | ReflectiveOperationException var2) {
+            } catch (RuntimeException | LinkageError | ReflectiveOperationException ignored) {
                 return null;
             }
         }
@@ -54,70 +54,70 @@ public final class ShaderOverlay {
         } else {
             try {
                 return (boolean)SHADER_PACK_IN_USE.invokeExact();
-            } catch (Throwable var1) {
+            } catch (Throwable ignored) {
                 return false;
             }
         }
     }
 
-    public static class_12181 capture() {
+    public static CollectorScope capture() {
         if (!shaderPackInUse()) {
             return null;
         } else {
             if (pending()) {
-                COLLECTOR.method_75558();
+                COLLECTOR.extractGizmos();
             }
 
-            return class_12180.method_75554(COLLECTOR);
+            return GizmoDrawing.using(COLLECTOR);
         }
     }
 
     public static boolean pending() {
-        return !COLLECTOR.method_75560().isEmpty();
+        return !COLLECTOR.getGizmos().isEmpty();
     }
 
-    public static void render(class_4184 camera, Matrix4f viewRotation, Matrix4f projection, GpuBufferSlice fog, GpuBufferSlice onTopFog) {
+    public static void render(Camera camera, Matrix4f viewRotation, Matrix4f projection, GpuBufferSlice fog, GpuBufferSlice onTopFog) {
         if (pending()) {
-            class_12160 standard = new class_12160();
-            class_12160 onTop = new class_12160();
-            long now = class_156.method_658();
+            GizmoDrawerImpl standard = new GizmoDrawerImpl();
+            GizmoDrawerImpl onTop = new GizmoDrawerImpl();
+            long now = Util.getMeasuringTimeMs();
 
-            for (class_12186 instance : COLLECTOR.method_75558()) {
-                instance.method_75563().method_75531(instance.method_75562() ? onTop : standard, instance.method_75857(now));
+            for (Entry instance : COLLECTOR.extractGizmos()) {
+                instance.getGizmo().draw(instance.ignoresOcclusion() ? onTop : standard, instance.getOpacity(now));
             }
 
-            if (!standard.method_76659() || !onTop.method_76659()) {
-                class_12075 state = new class_12075();
-                state.field_63079 = camera.method_19332();
-                state.field_63078 = camera.method_71156();
-                state.field_63077 = camera.method_19328();
-                state.field_63081 = new Quaternionf(camera.method_23767());
-                class_310 mc = class_310.method_1551();
+            if (!standard.isEmpty() || !onTop.isEmpty()) {
+                CameraRenderState state = new CameraRenderState();
+                state.initialized = camera.isReady();
+                state.pos = camera.getCameraPos();
+                state.blockPos = camera.getBlockPos();
+                state.orientation = new Quaternionf(camera.getRotation());
+                MinecraftClient mc = MinecraftClient.getInstance();
                 if (projectionBuffer == null) {
-                    projectionBuffer = new class_11286("anubis overlay");
+                    projectionBuffer = new RawProjectionMatrix("anubis overlay");
                 }
 
-                class_4598 buffers = mc.method_22940().method_23000();
-                class_4587 poseStack = new class_4587();
+                Immediate buffers = mc.getBufferBuilders().getEntityVertexConsumers();
+                MatrixStack poseStack = new MatrixStack();
                 Matrix4fStack modelView = RenderSystem.getModelViewStack();
                 GpuBufferSlice previousFog = RenderSystem.getShaderFog();
                 RenderSystem.backupProjectionMatrix();
-                RenderSystem.setProjectionMatrix(projectionBuffer.method_71123(projection), class_10366.field_54953);
+                RenderSystem.setProjectionMatrix(projectionBuffer.set(projection), ProjectionType.PERSPECTIVE);
                 modelView.pushMatrix();
                 modelView.mul(viewRotation);
 
                 try {
-                    if (!standard.method_76659()) {
+                    if (!standard.isEmpty()) {
                         RenderSystem.setShaderFog(fog);
-                        standard.method_75477(poseStack, buffers, state, viewRotation);
-                        buffers.method_22993();
+                        standard.draw(poseStack, buffers, state, viewRotation);
+                        buffers.draw();
                     }
 
-                    if (!onTop.method_76659()) {
-                        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(mc.method_1522().method_30278(), 1.0);
+                    if (!onTop.isEmpty()) {
+                        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(mc.getFramebuffer().getDepthAttachment(), 1.0);
                         RenderSystem.setShaderFog(onTopFog);
-                        onTop.method_75477(poseStack, buffers, state, viewRotation);
-                        buffers.method_22993();
+                        onTop.draw(poseStack, buffers, state, viewRotation);
+                        buffers.draw();
                     }
                 } finally {
                     modelView.popMatrix();

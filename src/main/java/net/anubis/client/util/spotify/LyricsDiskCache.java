@@ -64,7 +64,7 @@ final class LyricsDiskCache {
                         }
                     }
                 }
-            } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IOException var8) {
+            } catch (JsonParseException | IllegalStateException | UnsupportedOperationException | IOException ignored) {
                 return null;
             }
         }
@@ -88,10 +88,10 @@ final class LyricsDiskCache {
 
                 try {
                     Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var9) {
+                } catch (IOException ignored) {
                     Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var10) {
+            } catch (IOException ignored) {
                 delete(tmp);
             }
         }
@@ -115,7 +115,7 @@ final class LyricsDiskCache {
                         }
                     }
                 }
-            } catch (IOException var11) {
+            } catch (IOException ignored) {
                 return;
             }
 
@@ -145,7 +145,7 @@ final class LyricsDiskCache {
         try {
             Files.deleteIfExists(file);
             return true;
-        } catch (IOException var2) {
+        } catch (IOException ignored) {
             return false;
         }
     }
@@ -153,7 +153,7 @@ final class LyricsDiskCache {
     private static void touch(Path file) {
         try {
             Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis()));
-        } catch (IOException var2) {
+        } catch (IOException ignored) {
         }
     }
 

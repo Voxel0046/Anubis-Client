@@ -1,6 +1,6 @@
 package net.anubis.client.gui;
 
-import com.example.client.mixin.AccessorGameRenderer;
+import net.anubis.client.mixin.AccessorGameRenderer;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.GpuFence;
@@ -9,6 +9,7 @@ import com.mojang.blaze3d.opengl.GlConst;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
@@ -28,29 +29,28 @@ import net.anubis.client.imgui.ImGuiManager;
 import net.anubis.client.module.impl.client.PerformanceModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10366;
-import net.minecraft.class_10444;
-import net.minecraft.class_10725;
-import net.minecraft.class_10868;
-import net.minecraft.class_11278;
-import net.minecraft.class_11515;
-import net.minecraft.class_11661;
-import net.minecraft.class_11684;
-import net.minecraft.class_1747;
-import net.minecraft.class_1792;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_310;
-import net.minecraft.class_4587;
-import net.minecraft.class_4597;
-import net.minecraft.class_4608;
-import net.minecraft.class_4696;
-import net.minecraft.class_811;
-import net.minecraft.class_9799;
-import net.minecraft.class_1011.class_1012;
-import net.minecraft.class_308.class_11274;
-import net.minecraft.class_4597.class_4598;
-import net.minecraft.class_758.class_4596;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.BlockRenderLayer;
+import net.minecraft.client.render.BlockRenderLayers;
+import net.minecraft.client.render.DiffuseLighting.Type;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.ProjectionMatrix2;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.VertexConsumerProvider.Immediate;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
+import net.minecraft.client.render.fog.FogRenderer.FogType;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.texture.NativeImage.Format;
+import net.minecraft.client.util.BufferAllocator;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.Atlases;
 import org.joml.Matrix4fStack;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -73,16 +73,16 @@ public final class ItemIcons {
     private static final ItemIcons.Cell BLANK = new ItemIcons.Cell();
     private static final Int2ObjectOpenHashMap<ItemIcons.Sheet> SHEETS = new Int2ObjectOpenHashMap();
     private static final List<ItemIcons.Sheet> RETIRED = new ArrayList<>();
-    private static final Reference2ObjectOpenHashMap<class_1792, class_1799> PLAIN = new Reference2ObjectOpenHashMap();
-    private static final ReferenceOpenHashSet<class_1792> BROKEN = new ReferenceOpenHashSet();
+    private static final Reference2ObjectOpenHashMap<Item, ItemStack> PLAIN = new Reference2ObjectOpenHashMap();
+    private static final ReferenceOpenHashSet<Item> BROKEN = new ReferenceOpenHashSet();
     private static final ItemLook MODEL = new ItemLook();
     private static final int[] VIEWPORT = new int[4];
     private static GpuTexture depth;
     private static GpuTextureView depthView;
-    private static class_11278 projection;
-    private static class_11661 submits;
-    private static class_11684 features;
-    private static class_4598 buffers;
+    private static ProjectionMatrix2 projection;
+    private static OrderedRenderCommandQueueImpl submits;
+    private static RenderDispatcher features;
+    private static Immediate buffers;
     private static GpuBuffer readback;
     private static ByteBuffer straightened;
     private static boolean straightenFailed;
@@ -102,11 +102,11 @@ public final class ItemIcons {
         return Math.max(8.0F, Math.min(96.0F, snapped));
     }
 
-    static void draw(ImDrawList dl, class_1792 item, float x, float y, float size, float alpha) {
-        if (item != null && item != class_1802.field_8162) {
-            class_1799 plain = (class_1799)PLAIN.get(item);
+    static void draw(ImDrawList dl, Item item, float x, float y, float size, float alpha) {
+        if (item != null && item != Items.AIR) {
+            ItemStack plain = (ItemStack)PLAIN.get(item);
             if (plain == null) {
-                plain = item.method_7854();
+                plain = item.getDefaultStack();
                 PLAIN.put(item, plain);
             }
 
@@ -114,8 +114,8 @@ public final class ItemIcons {
         }
     }
 
-    public static void draw(ImDrawList dl, class_1799 stack, float x, float y, float size, float alpha) {
-        if (stack != null && !stack.method_7960() && !(alpha <= 0.004F)) {
+    public static void draw(ImDrawList dl, ItemStack stack, float x, float y, float size, float alpha) {
+        if (stack != null && !stack.isEmpty() && !(alpha <= 0.004F)) {
             startFrame();
             int px = (int)pixels(size);
             float x0 = Math.round(x);
@@ -125,7 +125,7 @@ public final class ItemIcons {
             try {
                 cell = cell(stack, px);
             } finally {
-                MODEL.method_65605();
+                MODEL.clear();
             }
 
             if (cell != null) {
@@ -189,10 +189,10 @@ public final class ItemIcons {
             lost = true;
         }
 
-        ObjectIterator var1 = SHEETS.values().iterator();
+        ObjectIterator objectIterator = SHEETS.values().iterator();
 
-        while (var1.hasNext()) {
-            ItemIcons.Sheet sheet = (ItemIcons.Sheet)var1.next();
+        while (objectIterator.hasNext()) {
+            ItemIcons.Sheet sheet = (ItemIcons.Sheet)objectIterator.next();
             lost |= sheet.color != null && !alive(sheet.color);
         }
 
@@ -205,13 +205,13 @@ public final class ItemIcons {
 
     private static GpuTexture currentAtlas() {
         try {
-            return class_310.method_1551().method_72703().method_73025(class_10725.field_64477).method_68004();
-        } catch (RuntimeException var1) {
+            return MinecraftClient.getInstance().getAtlasManager().getAtlasTexture(Atlases.ITEMS).getGlTexture();
+        } catch (RuntimeException ignored) {
             return null;
         }
     }
 
-    private static ItemIcons.Cell cell(class_1799 stack, int px) {
+    private static ItemIcons.Cell cell(ItemStack stack, int px) {
         ItemIcons.Sheet sheet = sheet(px);
         if (sheet == null) {
             return null;
@@ -236,7 +236,7 @@ public final class ItemIcons {
                         SHEETS.put(px, sheet);
                     }
 
-                    cell = paint(sheet, seeThrough(stack.method_7909()));
+                    cell = paint(sheet, seeThrough(stack.getItem()));
                     sheet.cells.put(Arrays.asList(MODEL.identity.toArray()), cell);
                     return cell;
                 }
@@ -266,10 +266,10 @@ public final class ItemIcons {
 
     private static ItemIcons.Sheet stalest() {
         ItemIcons.Sheet oldest = null;
-        ObjectIterator var1 = SHEETS.values().iterator();
+        ObjectIterator objectIterator = SHEETS.values().iterator();
 
-        while (var1.hasNext()) {
-            ItemIcons.Sheet sheet = (ItemIcons.Sheet)var1.next();
+        while (objectIterator.hasNext()) {
+            ItemIcons.Sheet sheet = (ItemIcons.Sheet)objectIterator.next();
             if (oldest == null || sheet.lastUsed < oldest.lastUsed) {
                 oldest = sheet;
             }
@@ -284,23 +284,23 @@ public final class ItemIcons {
         retiredFrame = frame;
     }
 
-    private static boolean resolve(class_1799 stack) {
-        if (BROKEN.contains(stack.method_7909())) {
+    private static boolean resolve(ItemStack stack) {
+        if (BROKEN.contains(stack.getItem())) {
             return false;
         } else if (MODEL.resolve(stack)) {
             return true;
         } else {
-            BROKEN.add(stack.method_7909());
+            BROKEN.add(stack.getItem());
             return false;
         }
     }
 
-    private static boolean seeThrough(class_1792 item) {
-        return item instanceof class_1747 block ? class_4696.method_23679(block.method_7711().method_9564()) == class_11515.field_60926 : false;
+    private static boolean seeThrough(Item item) {
+        return item instanceof BlockItem block ? BlockRenderLayers.getBlockLayer(block.getBlock().getDefaultState()) == BlockRenderLayer.TRANSLUCENT : false;
     }
 
     private static ItemIcons.Cell paint(ItemIcons.Sheet sheet, boolean seeThrough) {
-        if (MODEL.method_65606()) {
+        if (MODEL.isEmpty()) {
             return BLANK;
         } else {
             try {
@@ -320,15 +320,15 @@ public final class ItemIcons {
                 }
 
                 ItemIcons.Cell cell = new ItemIcons.Cell();
-                cell.texture = ((class_10868)sheet.color).method_68427();
+                cell.texture = ((GlTexture)sheet.color).getGlId();
                 cell.u0 = left / 512.0F;
                 cell.u1 = (left + px) / 512.0F;
                 cell.v0 = (512 - top) / 512.0F;
                 cell.v1 = glTop / 512.0F;
                 return cell;
-            } catch (RuntimeException var9) {
+            } catch (RuntimeException ex) {
                 disabled = true;
-                LOGGER.warn("HUD item icons could not be drawn; showing plain slots instead", var9);
+                LOGGER.warn("HUD item icons could not be drawn; showing plain slots instead", ex);
                 return BLANK;
             }
         }
@@ -347,17 +347,17 @@ public final class ItemIcons {
     }
 
     public static void render(
-        class_10444 model, GpuTexture target, GpuTextureView targetView, GpuTexture targetDepth, GpuTextureView targetDepthView, int x, int y, int cell
+        ItemRenderState model, GpuTexture target, GpuTextureView targetView, GpuTexture targetDepth, GpuTextureView targetDepthView, int x, int y, int cell
     ) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         int side = target.getWidth(0);
         int glY = side - y - cell;
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target, 0, targetDepth, 1.0, x, glY, cell, cell);
         if (features == null) {
-            buffers = class_4597.method_22991(new class_9799(262144));
-            submits = new class_11661();
-            features = new class_11684(
-                submits, mc.method_1541(), buffers, mc.method_72703(), mc.method_22940().method_23003(), mc.method_22940().method_23001(), mc.field_1772
+            buffers = VertexConsumerProvider.immediate(new BufferAllocator(262144));
+            submits = new OrderedRenderCommandQueueImpl();
+            features = new RenderDispatcher(
+                submits, mc.getBlockRenderManager(), buffers, mc.getAtlasManager(), mc.getBufferBuilders().getOutlineVertexConsumers(), mc.getBufferBuilders().getEffectVertexConsumers(), mc.textRenderer
             );
         }
 
@@ -366,7 +366,7 @@ public final class ItemIcons {
         GpuBufferSlice lightsBefore = RenderSystem.getShaderLights();
         GpuBufferSlice fogBefore = RenderSystem.getShaderFog();
         GpuBufferSlice projectionBefore = RenderSystem.getProjectionMatrixBuffer();
-        class_10366 projectionTypeBefore = RenderSystem.getProjectionType();
+        ProjectionType projectionTypeBefore = RenderSystem.getProjectionType();
         GL11.glGetIntegerv(2978, VIEWPORT);
         GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
@@ -377,24 +377,24 @@ public final class ItemIcons {
             RenderSystem.outputColorTextureOverride = targetView;
             RenderSystem.outputDepthTextureOverride = targetDepthView;
             if (projection == null) {
-                projection = new class_11278("Anubis icons", -1000.0F, 1000.0F, true);
+                projection = new ProjectionMatrix2("Anubis icons", -1000.0F, 1000.0F, true);
             }
 
-            RenderSystem.setProjectionMatrix(projection.method_71092(side, side), class_10366.field_54954);
-            class_11274 light = model.method_65608() ? class_11274.field_60027 : class_11274.field_60026;
-            mc.field_1773.method_71114().method_71034(light);
-            RenderSystem.setShaderFog(((AccessorGameRenderer)mc.field_1773).anubis$getFogRenderer().method_71109(class_4596.field_60101));
+            RenderSystem.setProjectionMatrix(projection.set(side, side), ProjectionType.ORTHOGRAPHIC);
+            Type light = model.isSideLit() ? Type.ITEMS_3D : Type.ITEMS_FLAT;
+            mc.gameRenderer.getDiffuseLighting().setShaderLights(light);
+            RenderSystem.setShaderFog(((AccessorGameRenderer)mc.gameRenderer).anubis$getFogRenderer().getFogBuffer(FogType.NONE));
             RenderSystem.enableScissorForRenderTypeDraws(x, glY, cell, cell);
-            class_4587 pose = new class_4587();
-            pose.method_46416(x + cell * 0.5F, y + cell * 0.5F, 0.0F);
-            pose.method_22905(cell, -cell, cell);
+            MatrixStack pose = new MatrixStack();
+            pose.translate(x + cell * 0.5F, y + cell * 0.5F, 0.0F);
+            pose.scale(cell, -cell, cell);
 
             try {
-                model.method_65604(pose, submits, 15728880, class_4608.field_21444, 0);
-                features.method_73002();
+                model.render(pose, submits, 15728880, OverlayTexture.DEFAULT_UV, 0);
+                features.render();
             } finally {
-                submits.method_72953();
-                buffers.method_22993();
+                submits.clear();
+                buffers.draw();
             }
         } finally {
             RenderSystem.disableScissorForRenderTypeDraws();
@@ -436,16 +436,16 @@ public final class ItemIcons {
                     if (!copied.awaitCompletion(1000000000L)) {
                         throw new IllegalStateException("icon read-back timed out");
                     }
-                } catch (Throwable var25) {
+                } catch (Throwable ex) {
                     if (copied != null) {
                         try {
                             copied.close();
-                        } catch (Throwable var23) {
-                            var25.addSuppressed(var23);
+                        } catch (Throwable suppressed) {
+                            ex.addSuppressed(suppressed);
                         }
                     }
 
-                    throw var25;
+                    throw ex;
                 }
 
                 if (copied != null) {
@@ -468,26 +468,26 @@ public final class ItemIcons {
 
                         straightened.put(i + 3, (byte)a);
                     }
-                } catch (Throwable var24) {
+                } catch (Throwable ex) {
                     if (view != null) {
                         try {
                             view.close();
-                        } catch (Throwable var22) {
-                            var24.addSuppressed(var22);
+                        } catch (Throwable suppressed) {
+                            ex.addSuppressed(suppressed);
                         }
                     }
 
-                    throw var24;
+                    throw ex;
                 }
 
                 if (view != null) {
                     view.close();
                 }
 
-                encoder.writeToTexture(page, straightened, class_1012.field_4997, 0, 0, x, y, cell, cell);
-            } catch (RuntimeException var26) {
+                encoder.writeToTexture(page, straightened, Format.RGBA, 0, 0, x, y, cell, cell);
+            } catch (RuntimeException ex) {
                 straightenFailed = true;
-                LOGGER.warn("Couldn't read icons back; see-through ones stay darker", var26);
+                LOGGER.warn("Couldn't read icons back; see-through ones stay darker", ex);
             } finally {
                 GlStateManager._pixelStore(3330, 0);
             }
@@ -507,19 +507,18 @@ public final class ItemIcons {
     }
 
     private static boolean check() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         GpuDevice device = RenderSystem.getDevice();
-        class_10444 state = new class_10444();
+        ItemRenderState state = new ItemRenderState();
         GpuTexture color = null;
         GpuTexture checkDepth = null;
         GpuTextureView colorView = null;
         GpuTextureView checkDepthView = null;
         GpuBuffer pixels = null;
 
-        boolean var32;
         try {
-            mc.method_65386().method_65598(state, new class_1799(class_1802.field_20391), class_811.field_4317, mc.field_1687, null, 0);
-            if (state.method_65606()) {
+            mc.getItemModelManager().clearAndUpdate(state, new ItemStack(Items.STONE), ItemDisplayContext.GUI, mc.world, null, 0);
+            if (state.isEmpty()) {
                 return true;
             }
 
@@ -531,77 +530,40 @@ public final class ItemIcons {
             pixels = device.createBuffer(() -> "Anubis icon check", 9, 4096L);
             CommandEncoder encoder = device.createCommandEncoder();
             encoder.copyTextureToBuffer(color, pixels, 0L, () -> {}, 0, 0, 0, 32, 32);
-            GpuFence copied = encoder.createFence();
 
-            label328: {
-                try {
-                    GL11.glFlush();
-                    if (!copied.awaitCompletion(1000000000L)) {
-                        var32 = true;
-                        break label328;
-                    }
-                } catch (Throwable var26) {
-                    if (copied != null) {
-                        try {
-                            copied.close();
-                        } catch (Throwable var24) {
-                            var26.addSuppressed(var24);
-                        }
-                    }
-
-                    throw var26;
+            try (GpuFence copied = encoder.createFence()) {
+                GL11.glFlush();
+                if (!copied.awaitCompletion(1000000000L)) {
+                    return true;
                 }
-
-                if (copied != null) {
-                    copied.close();
-                }
-
-                int covered = 0;
-                long brightness = 0L;
-                MappedView view = encoder.mapBuffer(pixels, true, false);
-
-                try {
-                    ByteBuffer data = view.data();
-
-                    for (int i = 0; i < 4096; i += 4) {
-                        if ((data.get(i + 3) & 255) >= 128) {
-                            covered++;
-                            brightness += (data.get(i) & 255) + (data.get(i + 1) & 255) + (data.get(i + 2) & 255);
-                        }
-                    }
-                } catch (Throwable var25) {
-                    if (view != null) {
-                        try {
-                            view.close();
-                        } catch (Throwable var23) {
-                            var25.addSuppressed(var23);
-                        }
-                    }
-
-                    throw var25;
-                }
-
-                if (view != null) {
-                    view.close();
-                }
-
-                long average = covered == 0 ? 0L : brightness / covered / 3L;
-                boolean fine = covered >= 128 && average >= 24L;
-                if (!fine) {
-                    LOGGER.warn("Item icons come out blank or black here (covered {}, brightness {}); block lists use flat textures", covered, average);
-                }
-
-                return fine;
             }
 
-            if (copied != null) {
-                copied.close();
+            int covered = 0;
+            long brightness = 0L;
+
+            try (MappedView view = encoder.mapBuffer(pixels, true, false)) {
+                ByteBuffer data = view.data();
+
+                for (int i = 0; i < 4096; i += 4) {
+                    if ((data.get(i + 3) & 255) >= 128) {
+                        covered++;
+                        brightness += (data.get(i) & 255) + (data.get(i + 1) & 255) + (data.get(i + 2) & 255);
+                    }
+                }
             }
-        } catch (RuntimeException var27) {
-            LOGGER.warn("Couldn't check item icons", var27);
+
+            long average = covered == 0 ? 0L : brightness / covered / 3L;
+            boolean fine = covered >= 128 && average >= 24L;
+            if (!fine) {
+                LOGGER.warn("Item icons come out blank or black here (covered {}, brightness {}); block lists use flat textures", covered, average);
+            }
+
+            return fine;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Couldn't check item icons", e);
             return true;
         } finally {
-            state.method_65605();
+            state.clear();
             GlStateManager._pixelStore(3330, 0);
             if (pixels != null) {
                 pixels.close();
@@ -623,15 +585,13 @@ public final class ItemIcons {
                 checkDepth.close();
             }
         }
-
-        return var32;
     }
 
     static GpuTexture create(String label, int usage, TextureFormat format, int side) {
         GlStateManager._activeTexture(GL11.glGetInteger(34016));
         GlStateManager._bindTexture(GL11.glGetInteger(32873));
         GpuTexture texture = RenderSystem.getDevice().createTexture(label, usage, format, side, side, 1, 1);
-        if (texture instanceof class_10868 gl && !prepare(gl)) {
+        if (texture instanceof GlTexture gl && !prepare(gl)) {
             texture.close();
             throw new IllegalStateException(label + " got no storage");
         } else {
@@ -639,9 +599,9 @@ public final class ItemIcons {
         }
     }
 
-    private static boolean prepare(class_10868 gl) {
+    private static boolean prepare(GlTexture gl) {
         int bound = GL11.glGetInteger(32873);
-        GL11.glBindTexture(3553, gl.method_68427());
+        GL11.glBindTexture(3553, gl.getGlId());
 
         int unpack;
         try {
@@ -675,13 +635,13 @@ public final class ItemIcons {
     static boolean alive(GpuTexture texture) {
         if (texture.isClosed()) {
             return false;
-        } else if (texture instanceof class_10868 gl) {
-            if (!GL11.glIsTexture(gl.method_68427())) {
+        } else if (texture instanceof GlTexture gl) {
+            if (!GL11.glIsTexture(gl.getGlId())) {
                 return false;
             } else {
                 int bound = GL11.glGetInteger(32873);
-                GL11.glBindTexture(3553, gl.method_68427());
-                boolean alive = GL11.glGetInteger(32873) == gl.method_68427() && holds(gl);
+                GL11.glBindTexture(3553, gl.getGlId());
+                boolean alive = GL11.glGetInteger(32873) == gl.getGlId() && holds(gl);
                 GL11.glBindTexture(3553, bound);
                 if (!alive) {
                     GlStateManager.clearGlErrors();
@@ -704,9 +664,9 @@ public final class ItemIcons {
         }
     }
 
-    static void crisp(class_10868 gl) {
+    static void crisp(GlTexture gl) {
         int bound = GL11.glGetInteger(32873);
-        GL11.glBindTexture(3553, gl.method_68427());
+        GL11.glBindTexture(3553, gl.getGlId());
         GL11.glTexParameteri(3553, 10240, 9728);
         GL11.glBindTexture(3553, bound);
     }

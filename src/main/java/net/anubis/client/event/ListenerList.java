@@ -35,8 +35,8 @@ public final class ListenerList<E extends Event> {
         for (int i = 0; i < cbs.length; i++) {
             try {
                 cbs[i].accept(event);
-            } catch (Exception var5) {
-                ListenerErrorReporter.report(this.handleOf(Stage.PRE, cbs[i]), event, var5);
+            } catch (Exception e) {
+                ListenerErrorReporter.report(this.handleOf(Stage.PRE, cbs[i]), event, e);
             }
         }
     }
@@ -47,8 +47,8 @@ public final class ListenerList<E extends Event> {
         for (int i = 0; i < cbs.length; i++) {
             try {
                 cbs[i].accept(event);
-            } catch (Exception var5) {
-                ListenerErrorReporter.report(this.handleOf(Stage.POST, cbs[i]), event, var5);
+            } catch (Exception e) {
+                ListenerErrorReporter.report(this.handleOf(Stage.POST, cbs[i]), event, e);
             }
         }
     }

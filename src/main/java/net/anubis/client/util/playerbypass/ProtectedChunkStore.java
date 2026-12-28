@@ -98,8 +98,8 @@ public final class ProtectedChunkStore {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest((server + "\n" + dimension).getBytes(StandardCharsets.UTF_8));
             String hash = HexFormat.of().formatHex(digest, 0, 8);
             return readable(server) + "_" + readable(dimension) + "-" + hash + ".json";
-        } catch (NoSuchAlgorithmException var4) {
-            throw new IllegalStateException("SHA-256 is always available", var4);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is always available", e);
         }
     }
 
@@ -155,10 +155,10 @@ public final class ProtectedChunkStore {
 
         try {
             this.lastWrite.get(10L, TimeUnit.SECONDS);
-        } catch (InterruptedException var2) {
+        } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
-        } catch (TimeoutException | ExecutionException var3) {
-            LOGGER.warn("[Anubis] Player Bypass protected chunks may not all be saved", var3);
+        } catch (TimeoutException | ExecutionException e) {
+            LOGGER.warn("[Anubis] Player Bypass protected chunks may not all be saved", e);
         }
     }
 
@@ -207,8 +207,8 @@ public final class ProtectedChunkStore {
         if (chunks != null) {
             try {
                 write(bucket, chunks);
-            } catch (RuntimeException | IOException var4) {
-                LOGGER.warn("[Anubis] Failed to save Player Bypass protected chunks to {}", bucket.file, var4);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to save Player Bypass protected chunks to {}", bucket.file, e);
                 bucket.writeFailed = true;
                 this.writeFailed = true;
             }
@@ -234,21 +234,21 @@ public final class ProtectedChunkStore {
 
             json.endArray();
             json.endObject();
-        } catch (Throwable var11) {
+        } catch (Throwable e) {
             try {
                 json.close();
-            } catch (Throwable var9) {
-                var11.addSuppressed(var9);
+            } catch (Throwable suppressed) {
+                e.addSuppressed(suppressed);
             }
 
-            throw var11;
+            throw e;
         }
 
         json.close();
 
         try {
             Files.move(tmp, bucket.file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException var10) {
+        } catch (IOException ignored) {
             Files.move(tmp, bucket.file, StandardCopyOption.REPLACE_EXISTING);
         }
     }
@@ -265,8 +265,8 @@ public final class ProtectedChunkStore {
                     json.beginObject();
 
                     while (json.hasNext()) {
-                        String var5 = json.nextName();
-                        switch (var5) {
+                        String str = json.nextName();
+                        switch (str) {
                             case "version":
                                 version = json.nextInt();
                                 break;
@@ -289,19 +289,19 @@ public final class ProtectedChunkStore {
                     }
 
                     json.endObject();
-                } catch (Throwable var10) {
+                } catch (Throwable e) {
                     try {
                         json.close();
-                    } catch (Throwable var9) {
-                        var10.addSuppressed(var9);
+                    } catch (Throwable suppressed) {
+                        e.addSuppressed(suppressed);
                     }
 
-                    throw var10;
+                    throw e;
                 }
 
                 json.close();
-            } catch (RuntimeException | IOException var11) {
-                LOGGER.warn("[Anubis] Failed to load Player Bypass protected chunks from {}; preserving the file", bucket.file, var11);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to load Player Bypass protected chunks from {}; preserving the file", bucket.file, e);
                 bucket.chunks.clear();
                 bucket.readOnly = true;
                 return;

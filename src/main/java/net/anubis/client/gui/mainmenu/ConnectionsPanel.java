@@ -25,7 +25,7 @@ import net.anubis.client.proxy.ProxyChecker;
 import net.anubis.client.proxy.ProxyType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 @Environment(EnvType.CLIENT)
@@ -445,7 +445,7 @@ public final class ConnectionsPanel {
 
         float px = fx + fw - fh;
         if (this.pasteButton(px, y, fh, a)) {
-            String clipboard = class_310.method_1551().field_1774.method_1460();
+            String clipboard = MinecraftClient.getInstance().keyboard.getClipboard();
             this.imported(Proxies.get().importText(clipboard), clipboard.isBlank() ? "The clipboard is empty" : "Nothing new on the clipboard");
         }
 
@@ -583,7 +583,7 @@ public final class ConnectionsPanel {
 
             lx += this.frame.textWidth(font, "Check") + 22.0F * s;
             if (this.link("copy-selected", "Copy", lx, ty, true, a)) {
-                class_310.method_1551().field_1774.method_1455(String.join("\n", picked.stream().map(ConnectionsPanel::line).toList()));
+                MinecraftClient.getInstance().keyboard.setClipboard(String.join("\n", picked.stream().map(ConnectionsPanel::line).toList()));
                 this.message("Copied " + picked.size() + (picked.size() == 1 ? " proxy" : " proxies"), false);
             }
 
@@ -680,7 +680,7 @@ public final class ConnectionsPanel {
                 chosen = TinyFileDialogs.tinyfd_openFileDialog("Import proxies", null, null, null, false);
             } finally {
                 String path = chosen;
-                class_310.method_1551().execute(() -> {
+                MinecraftClient.getInstance().execute(() -> {
                     this.fileDialog = false;
                     if (path != null) {
                         this.importFrom(Path.of(path));
@@ -695,7 +695,7 @@ public final class ConnectionsPanel {
     private void importFrom(Path file) {
         try {
             this.imported(Proxies.get().importText(Files.readString(file)), "No proxies found in " + file.getFileName());
-        } catch (IOException var3) {
+        } catch (IOException ignored) {
             this.message("Couldn't read " + file.getFileName(), true);
         }
     }

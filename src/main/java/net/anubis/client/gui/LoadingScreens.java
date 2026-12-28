@@ -1,7 +1,7 @@
 package net.anubis.client.gui;
 
-import com.example.client.mixin.AccessorLevelLoadingScreen;
-import com.example.client.mixin.AccessorLoadingOverlay;
+import net.anubis.client.mixin.AccessorLevelLoadingScreen;
+import net.anubis.client.mixin.AccessorLoadingOverlay;
 import imgui.ImDrawList;
 import imgui.ImFont;
 import imgui.ImGui;
@@ -10,13 +10,13 @@ import java.util.Locale;
 import net.anubis.client.imgui.ImGuiManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_156;
-import net.minecraft.class_310;
-import net.minecraft.class_3928;
-import net.minecraft.class_424;
-import net.minecraft.class_425;
-import net.minecraft.class_435;
-import net.minecraft.class_437;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.MessageScreen;
+import net.minecraft.client.gui.screen.ProgressScreen;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.SplashOverlay;
+import net.minecraft.client.gui.screen.world.LevelLoadingScreen;
+import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
 public final class LoadingScreens {
@@ -43,39 +43,39 @@ public final class LoadingScreens {
         } else if (lastActiveAt >= 0L) {
             return true;
         } else {
-            class_310 mc = class_310.method_1551();
-            return mc.method_18506() instanceof class_425
-                || mc.field_1755 instanceof class_3928
-                || mc.field_1755 instanceof class_424
-                || mc.field_1755 instanceof class_435;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            return mc.getOverlay() instanceof SplashOverlay
+                || mc.currentScreen instanceof LevelLoadingScreen
+                || mc.currentScreen instanceof MessageScreen
+                || mc.currentScreen instanceof ProgressScreen;
         }
     }
 
     public static void render() {
         if (AnubisTitleScreen.enabled()) {
-            class_310 mc = class_310.method_1551();
+            MinecraftClient mc = MinecraftClient.getInstance();
             long now = System.nanoTime();
             float alpha;
             float progress;
             String status;
-            if (mc.method_18506() instanceof class_425 overlay) {
+            if (mc.getOverlay() instanceof SplashOverlay overlay) {
                 AccessorLoadingOverlay state = (AccessorLoadingOverlay)overlay;
                 alpha = reloadAlpha(state);
                 progress = state.anubis$getProgress();
                 status = "Loading";
             } else {
-                class_437 screen = mc.field_1755;
-                if (screen instanceof class_3928 loading) {
+                Screen screen = mc.currentScreen;
+                if (screen instanceof LevelLoadingScreen loading) {
                     progress = ((AccessorLevelLoadingScreen)loading).anubis$getProgress();
                     status = "Entering world";
                 } else {
-                    if (!(screen instanceof class_424) && !(screen instanceof class_435)) {
+                    if (!(screen instanceof MessageScreen) && !(screen instanceof ProgressScreen)) {
                         drawFadingOut(now);
                         return;
                     }
 
                     progress = -1.0F;
-                    String title = screen.method_25440().getString();
+                    String title = screen.getTitle().getString();
                     status = title.isBlank() ? "Loading" : title;
                 }
 
@@ -102,7 +102,7 @@ public final class LoadingScreens {
     }
 
     private static float reloadAlpha(AccessorLoadingOverlay state) {
-        long millis = class_156.method_658();
+        long millis = Util.getMeasuringTimeMs();
         long fadeOutStart = state.anubis$getFadeOutStart();
         long fadeInStart = state.anubis$getFadeInStart();
         float fadeOut = fadeOutStart > -1L ? (float)(millis - fadeOutStart) / 1000.0F : -1.0F;

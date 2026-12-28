@@ -56,8 +56,8 @@ public final class BundledDefaults {
                     if (entry.has("holdMode")) {
                         module.setHoldMode(entry.get("holdMode").getAsBoolean());
                     }
-                } catch (RuntimeException var8) {
-                    LOGGER.warn("[Anubis] Failed to apply bundled defaults of '{}'", module.id(), var8);
+                } catch (RuntimeException e) {
+                    LOGGER.warn("[Anubis] Failed to apply bundled defaults of '{}'", module.id(), e);
                 }
             }
         }
@@ -69,7 +69,7 @@ public final class BundledDefaults {
         if (enabled != null && enabled.isJsonPrimitive()) {
             try {
                 return enabled.getAsBoolean();
-            } catch (RuntimeException var4) {
+            } catch (RuntimeException ignored) {
                 return module.enabledByDefault();
             }
         } else {
@@ -88,7 +88,7 @@ public final class BundledDefaults {
                 return new float[]{
                     spot.get(0).getAsFloat() * screenW / reference.get(0).getAsFloat(), spot.get(1).getAsFloat() * screenH / reference.get(1).getAsFloat()
                 };
-            } catch (RuntimeException var8) {
+            } catch (RuntimeException ignored) {
                 return null;
             }
         } else {
@@ -164,20 +164,20 @@ public final class BundledDefaults {
 
     private static JsonObject read(String name) {
         try {
-            JsonObject var3;
+            JsonObject json;
             try (InputStream in = BundledDefaults.class.getResourceAsStream("/assets/anubis/defaults/" + name)) {
                 if (in == null) {
                     return new JsonObject();
                 }
 
                 try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                    var3 = JsonParser.parseReader(reader).getAsJsonObject();
+                    json = JsonParser.parseReader(reader).getAsJsonObject();
                 }
             }
 
-            return var3;
-        } catch (Exception var9) {
-            LOGGER.warn("[Anubis] Failed to read bundled defaults {}", name, var9);
+            return json;
+        } catch (Exception e) {
+            LOGGER.warn("[Anubis] Failed to read bundled defaults {}", name, e);
             return new JsonObject();
         }
     }

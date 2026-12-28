@@ -8,19 +8,19 @@ import java.util.WeakHashMap;
 import net.anubis.client.module.impl.combat.melee.MeleeAttacks;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10584;
-import net.minecraft.class_1297;
-import net.minecraft.class_1309;
-import net.minecraft.class_1802;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_238;
-import net.minecraft.class_243;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_742;
-import net.minecraft.class_746;
-import net.minecraft.class_2350.class_2353;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.PositionInterpolator;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction.Type;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class Combo {
@@ -38,33 +38,33 @@ public final class Combo {
     private static final double GRAVITY = 0.08;
     private static final double AIR_DRAG = 0.98;
     private static final Combo.Kind[] SETUP = new Combo.Kind[]{Combo.Kind.CHARGE, Combo.Kind.CRYSTAL, Combo.Kind.OBSIDIAN, Combo.Kind.ANCHOR};
-    private static final Map<class_1309, Combo.Track> TRACKS = new WeakHashMap<>();
-    private static class_1309 focus;
+    private static final Map<LivingEntity, Combo.Track> TRACKS = new WeakHashMap<>();
+    private static LivingEntity focus;
 
     private Combo() {
     }
 
-    public static List<class_1309> enemies(class_310 mc, class_746 player) {
-        List<class_1309> enemies = new ArrayList<>();
+    public static List<LivingEntity> enemies(MinecraftClient mc, ClientPlayerEntity player) {
+        List<LivingEntity> enemies = new ArrayList<>();
 
-        for (class_742 other : mc.field_1687.method_18456()) {
-            if (MeleeAttacks.isEnemy(player, other) && player.method_5858(other) < 100.0) {
+        for (AbstractClientPlayerEntity other : mc.world.getPlayers()) {
+            if (MeleeAttacks.isEnemy(player, other) && player.squaredDistanceTo(other) < 100.0) {
                 enemies.add(other);
             }
         }
 
         enemies.sort(
-            Comparator.comparingDouble(enemy -> player.method_5739(enemy) - (enemy == focus ? 2.0 : 0.0) - (CrystalDamage.health(enemy) <= 10.0F ? 2.0 : 0.0))
+            Comparator.comparingDouble(enemy -> player.distanceTo(enemy) - (enemy == focus ? 2.0 : 0.0) - (CrystalDamage.health(enemy) <= 10.0F ? 2.0 : 0.0))
         );
         focus = enemies.isEmpty() ? null : enemies.get(0);
         return enemies.size() > 3 ? enemies.subList(0, 3) : enemies;
     }
 
-    public static List<class_1309> friends(class_310 mc, class_746 player) {
-        List<class_1309> friends = new ArrayList<>();
+    public static List<LivingEntity> friends(MinecraftClient mc, ClientPlayerEntity player) {
+        List<LivingEntity> friends = new ArrayList<>();
 
-        for (class_742 other : mc.field_1687.method_18456()) {
-            if (other != player && other.method_5805() && MeleeAttacks.isFriend(other) && player.method_5858(other) < 100.0) {
+        for (AbstractClientPlayerEntity other : mc.world.getPlayers()) {
+            if (other != player && other.isAlive() && MeleeAttacks.isFriend(other) && player.squaredDistanceTo(other) < 100.0) {
                 friends.add(other);
             }
         }
@@ -72,63 +72,63 @@ public final class Combo {
         return friends;
     }
 
-    public static class_243 lead(class_1309 entity, int ticks) {
-        class_10584 handler = entity.method_66233();
-        class_243 server = handler == null ? entity.method_73189() : handler.method_66265();
-        class_243 lag = server.method_1020(entity.method_73189());
+    public static Vec3d lead(LivingEntity entity, int ticks) {
+        PositionInterpolator handler = entity.getInterpolator();
+        Vec3d server = handler == null ? entity.getEntityPos() : handler.getLerpedPos();
+        Vec3d lag = server.subtract(entity.getEntityPos());
         int ahead = ticks;
-        class_243 velocity;
-        if (entity instanceof class_746) {
-            velocity = entity.method_73189().method_1023(entity.field_6014, entity.field_6036, entity.field_5969);
+        Vec3d velocity;
+        if (entity instanceof ClientPlayerEntity) {
+            velocity = entity.getEntityPos().subtract(entity.lastX, entity.lastY, entity.lastZ);
         } else {
             Combo.Track track = TRACKS.computeIfAbsent(entity, ignored -> new Combo.Track());
             track.note(entity, server);
             velocity = track.velocity(entity);
-            ahead = ticks + Math.min(track.age(entity), entity.method_5864().method_18388());
+            ahead = ticks + Math.min(track.age(entity), entity.getType().getTrackTickInterval());
         }
 
-        return ticks > 0 && !(velocity.method_37268() > 1.0) ? lag.method_1019(travel(entity, server, velocity, ahead)) : lag;
+        return ticks > 0 && !(velocity.horizontalLengthSquared() > 1.0) ? lag.add(travel(entity, server, velocity, ahead)) : lag;
     }
 
-    private static class_243 travel(class_1309 entity, class_243 from, class_243 velocity, int ticks) {
-        class_238 box = entity.method_5829().method_997(from.method_1020(entity.method_73189()));
-        boolean floating = entity.method_6128() || entity.method_52535() || entity.method_6101() || entity.method_5740() || entity.method_5765();
-        double x = velocity.field_1352;
-        double y = velocity.field_1351;
-        double z = velocity.field_1350;
-        class_243 moved = class_243.field_1353;
+    private static Vec3d travel(LivingEntity entity, Vec3d from, Vec3d velocity, int ticks) {
+        Box box = entity.getBoundingBox().offset(from.subtract(entity.getEntityPos()));
+        boolean floating = entity.isGliding() || entity.isInFluid() || entity.isClimbing() || entity.hasNoGravity() || entity.hasVehicle();
+        double x = velocity.x;
+        double y = velocity.y;
+        double z = velocity.z;
+        Vec3d moved = Vec3d.ZERO;
 
         for (int tick = 0; tick < ticks; tick++) {
             if (!floating) {
                 y = (y - 0.08) * 0.98;
             }
 
-            class_243 step = class_1297.method_20736(entity, new class_243(x, y, z), box, entity.method_73183(), List.of());
-            if (step.field_1352 != x) {
+            Vec3d step = Entity.adjustMovementForCollisions(entity, new Vec3d(x, y, z), box, entity.getEntityWorld(), List.of());
+            if (step.x != x) {
                 x = 0.0;
             }
 
-            if (step.field_1351 != y) {
+            if (step.y != y) {
                 y = 0.0;
             }
 
-            if (step.field_1350 != z) {
+            if (step.z != z) {
                 z = 0.0;
             }
 
-            box = box.method_997(step);
-            moved = moved.method_1019(step);
+            box = box.offset(step);
+            moved = moved.add(step);
         }
 
         return moved;
     }
 
-    public static boolean inHole(class_1309 target) {
-        class_2338 feet = target.method_24515();
+    public static boolean inHole(LivingEntity target) {
+        BlockPos feet = target.getBlockPos();
 
-        for (class_2350 side : class_2353.field_11062) {
-            class_2680 state = target.method_73183().method_8320(feet.method_10093(side));
-            if (state.method_26204().method_9520() < 600.0F) {
+        for (Direction side : Type.HORIZONTAL) {
+            BlockState state = target.getEntityWorld().getBlockState(feet.offset(side));
+            if (state.getBlock().getBlastResistance() < 600.0F) {
                 return false;
             }
         }
@@ -136,13 +136,13 @@ public final class Combo {
         return true;
     }
 
-    public static boolean kills(float effective, class_1309 target) {
+    public static boolean kills(float effective, LivingEntity target) {
         return effective >= CrystalDamage.health(target);
     }
 
-    public static float value(float effective, class_1309 target) {
+    public static float value(float effective, LivingEntity target) {
         float health = CrystalDamage.health(target);
-        float rank = effective < health ? 0.0F : (target.method_24518(class_1802.field_8288) ? 500.0F : 1000.0F);
+        float rank = effective < health ? 0.0F : (target.isHolding(Items.TOTEM_OF_UNDYING) ? 500.0F : 1000.0F);
         return Math.min(effective, health) + rank;
     }
 
@@ -187,18 +187,18 @@ public final class Combo {
     }
 
     @Environment(EnvType.CLIENT)
-    public record Shot(Combo.Kind kind, class_243 aim, int route, float value, boolean kills, int readyIn, Object plan) {
+    public record Shot(Combo.Kind kind, Vec3d aim, int route, float value, boolean kills, int readyIn, Object plan) {
     }
 
     @Environment(EnvType.CLIENT)
     private static final class Track {
-        private class_243 last;
+        private Vec3d last;
         private int lastAt;
         private int sampledAt;
-        private class_243 velocity = class_243.field_1353;
+        private Vec3d velocity = Vec3d.ZERO;
 
-        void note(class_1309 entity, class_243 server) {
-            int now = entity.field_6012;
+        void note(LivingEntity entity, Vec3d server) {
+            int now = entity.age;
             if (now < this.sampledAt) {
                 this.last = null;
             }
@@ -206,20 +206,20 @@ public final class Combo {
             boolean watched = now - this.sampledAt <= 1;
             this.sampledAt = now;
             if (!server.equals(this.last)) {
-                int interval = entity.method_5864().method_18388();
+                int interval = entity.getType().getTrackTickInterval();
                 int span = watched ? interval : Math.max(interval, now - this.lastAt);
-                this.velocity = this.last == null ? class_243.field_1353 : server.method_1020(this.last).method_1021(1.0 / span);
+                this.velocity = this.last == null ? Vec3d.ZERO : server.subtract(this.last).multiply(1.0 / span);
                 this.last = server;
                 this.lastAt = now;
             }
         }
 
-        int age(class_1309 entity) {
-            return entity.field_6012 - this.lastAt;
+        int age(LivingEntity entity) {
+            return entity.age - this.lastAt;
         }
 
-        class_243 velocity(class_1309 entity) {
-            return this.age(entity) > entity.method_5864().method_18388() + 1 ? class_243.field_1353 : this.velocity;
+        Vec3d velocity(LivingEntity entity) {
+            return this.age(entity) > entity.getType().getTrackTickInterval() + 1 ? Vec3d.ZERO : this.velocity;
         }
     }
 }

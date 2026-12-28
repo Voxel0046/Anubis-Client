@@ -3,17 +3,17 @@ package net.anubis.client.module.impl.misc;
 import it.unimi.dsi.fastutil.objects.Object2IntMap.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1657;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_1887;
-import net.minecraft.class_1893;
-import net.minecraft.class_2338;
-import net.minecraft.class_238;
-import net.minecraft.class_2680;
-import net.minecraft.class_310;
-import net.minecraft.class_3612;
-import net.minecraft.class_6880;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 @Environment(EnvType.CLIENT)
 public final class GrimRiptide {
@@ -23,21 +23,21 @@ public final class GrimRiptide {
     }
 
     public static boolean clientAccepts() {
-        class_310 mc = class_310.method_1551();
-        class_1657 player = mc.field_1724;
-        if (player != null && mc.field_1687 != null && mc.method_18854()) {
-            if (!player.method_5721() && !mc.field_1687.method_8419()) {
-                class_238 box = player.method_5829().method_1014(0.1);
-                class_2338 min = class_2338.method_49637(box.field_1323, box.field_1322, box.field_1321);
-                class_2338 max = class_2338.method_49637(box.field_1320, box.field_1325, box.field_1324);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        PlayerEntity player = mc.player;
+        if (player != null && mc.world != null && mc.isOnThread()) {
+            if (!player.isTouchingWaterOrRain() && !mc.world.isRaining()) {
+                Box box = player.getBoundingBox().expand(0.1);
+                BlockPos min = BlockPos.ofFloored(box.minX, box.minY, box.minZ);
+                BlockPos max = BlockPos.ofFloored(box.maxX, box.maxY, box.maxZ);
 
-                for (class_2338 pos : class_2338.method_10097(min, max)) {
-                    class_2680 state = mc.field_1687.method_8320(pos);
-                    if (state.method_26227().method_39360(class_3612.field_15910)) {
+                for (BlockPos pos : BlockPos.iterate(min, max)) {
+                    BlockState state = mc.world.getBlockState(pos);
+                    if (state.getFluidState().isOf(Fluids.WATER)) {
                         return true;
                     }
 
-                    if (state.method_26227().method_39360(class_3612.field_15909)) {
+                    if (state.getFluidState().isOf(Fluids.FLOWING_WATER)) {
                         return true;
                     }
                 }
@@ -51,13 +51,13 @@ public final class GrimRiptide {
         }
     }
 
-    public static boolean isRiptide(class_1799 stack) {
-        if (!stack.method_31574(class_1802.field_8547)) {
+    public static boolean isRiptide(ItemStack stack) {
+        if (!stack.isOf(Items.TRIDENT)) {
             return false;
         } else {
-            for (Entry<class_6880<class_1887>> entry : stack.method_58657().method_57539()) {
-                class_6880<class_1887> enchantment = (class_6880<class_1887>)entry.getKey();
-                if (enchantment.method_40225(class_1893.field_9104) && entry.getIntValue() > 0) {
+            for (Entry<RegistryEntry<Enchantment>> entry : stack.getEnchantments().getEnchantmentEntries()) {
+                RegistryEntry<Enchantment> enchantment = (RegistryEntry<Enchantment>)entry.getKey();
+                if (enchantment.matchesKey(Enchantments.RIPTIDE) && entry.getIntValue() > 0) {
                     return true;
                 }
             }

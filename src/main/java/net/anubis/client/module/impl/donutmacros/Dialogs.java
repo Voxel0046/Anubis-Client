@@ -1,6 +1,6 @@
 package net.anubis.client.module.impl.donutmacros;
 
-import com.example.client.mixin.AccessorOrderDialogScreen;
+import net.anubis.client.mixin.AccessorOrderDialogScreen;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,126 +9,126 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_11414;
-import net.minecraft.class_11419;
-import net.minecraft.class_11424;
-import net.minecraft.class_11426;
-import net.minecraft.class_11430;
-import net.minecraft.class_11432;
-import net.minecraft.class_11434;
-import net.minecraft.class_11435;
-import net.minecraft.class_11437;
-import net.minecraft.class_11444;
-import net.minecraft.class_11473;
-import net.minecraft.class_11519;
-import net.minecraft.class_11722;
-import net.minecraft.class_1799;
-import net.minecraft.class_2481;
-import net.minecraft.class_2520;
-import net.minecraft.class_2558;
-import net.minecraft.class_2561;
-import net.minecraft.class_2583;
-import net.minecraft.class_310;
-import net.minecraft.class_5251;
-import net.minecraft.class_11521.class_11522;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.dialog.DialogScreen;
+import net.minecraft.dialog.DialogActionButtonData;
+import net.minecraft.dialog.action.DialogAction.ValueGetter;
+import net.minecraft.dialog.body.DialogBody;
+import net.minecraft.dialog.body.ItemDialogBody;
+import net.minecraft.dialog.body.PlainMessageDialogBody;
+import net.minecraft.dialog.input.BooleanInputControl;
+import net.minecraft.dialog.input.TextInputControl;
+import net.minecraft.dialog.type.ColumnsDialog;
+import net.minecraft.dialog.type.Dialog;
+import net.minecraft.dialog.type.DialogInput;
+import net.minecraft.dialog.type.MultiActionDialog;
+import net.minecraft.dialog.type.SimpleDialog;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtByte;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.ObjectTextContent;
+import net.minecraft.text.Style;
+import net.minecraft.text.Text;
+import net.minecraft.text.TextColor;
 
 @Environment(EnvType.CLIENT)
 final class Dialogs {
     private Dialogs() {
     }
 
-    static Dialogs.View current(class_310 mc) {
-        if (!(mc.field_1755 instanceof class_11473<?> screen)) {
+    static Dialogs.View current(MinecraftClient mc) {
+        if (!(mc.currentScreen instanceof DialogScreen<?> screen)) {
             return null;
         } else {
-            class_11419 dialog = ((AccessorOrderDialogScreen)screen).anubis$dialog();
+            Dialog dialog = ((AccessorOrderDialogScreen)screen).anubis$dialog();
             if (dialog == null) {
                 return null;
             } else {
-                List<class_11519> raw = new ArrayList<>();
-                if (dialog instanceof class_11426 multi) {
-                    raw.addAll(multi.comp_4317());
+                List<DialogActionButtonData> raw = new ArrayList<>();
+                if (dialog instanceof MultiActionDialog multi) {
+                    raw.addAll(multi.actions());
                 }
 
-                if (dialog instanceof class_11430 simple) {
-                    raw.addAll(simple.method_71698());
+                if (dialog instanceof SimpleDialog simple) {
+                    raw.addAll(simple.getButtons());
                 }
 
-                if (dialog instanceof class_11414 list) {
-                    list.comp_4395().ifPresent(raw::add);
+                if (dialog instanceof ColumnsDialog list) {
+                    list.exitAction().ifPresent(raw::add);
                 }
 
                 List<Dialogs.Button> buttons = new ArrayList<>(raw.size());
 
-                for (class_11519 button : raw) {
-                    class_2561 label = button.comp_4390().comp_4298();
+                for (DialogActionButtonData button : raw) {
+                    Text label = button.data().label();
                     String text = visibleText(label);
                     buttons.add(new Dialogs.Button(button, ServerText.normalize(text), ServerText.key(text), label));
                 }
 
                 List<String> body = new ArrayList<>();
-                List<class_1799> items = new ArrayList<>();
+                List<ItemStack> items = new ArrayList<>();
 
-                for (class_11432 part : dialog.comp_4305().comp_4304()) {
-                    if (part instanceof class_11435 message) {
-                        body.add(ServerText.normalize(visibleText(message.comp_4330())));
+                for (DialogBody part : dialog.common().body()) {
+                    if (part instanceof PlainMessageDialogBody message) {
+                        body.add(ServerText.normalize(visibleText(message.contents())));
                     }
 
-                    if (part instanceof class_11434 item) {
-                        items.add(item.comp_4324());
-                        item.comp_4325().ifPresent(message -> body.add(ServerText.normalize(visibleText(message.comp_4330()))));
+                    if (part instanceof ItemDialogBody item) {
+                        items.add(item.item());
+                        item.description().ifPresent(message -> body.add(ServerText.normalize(visibleText(message.contents()))));
                     }
                 }
 
                 List<String> textInputs = new ArrayList<>();
 
-                for (class_11424 input : dialog.comp_4305().comp_4394()) {
-                    if (input.comp_4313() instanceof class_11444) {
-                        textInputs.add(input.comp_4312());
+                for (DialogInput input : dialog.common().inputs()) {
+                    if (input.control() instanceof TextInputControl) {
+                        textInputs.add(input.key());
                     }
                 }
 
-                return new Dialogs.View(dialog, ServerText.normalize(visibleText(dialog.comp_4305().comp_4301())), buttons, body, textInputs, items);
+                return new Dialogs.View(dialog, ServerText.normalize(visibleText(dialog.common().title())), buttons, body, textInputs, items);
             }
         }
     }
 
-    static String visibleText(class_2561 component) {
+    static String visibleText(Text component) {
         StringBuilder out = new StringBuilder();
         appendVisible(component, out);
         return out.toString();
     }
 
-    private static void appendVisible(class_2561 component, StringBuilder out) {
-        if (!(component.method_10851() instanceof class_11722)) {
-            component.method_10851().method_27659(text -> {
+    private static void appendVisible(Text component, StringBuilder out) {
+        if (!(component.getContent() instanceof ObjectTextContent)) {
+            component.getContent().visit(text -> {
                 out.append(text);
                 return Optional.empty();
             });
         }
 
-        for (class_2561 sibling : component.method_10855()) {
+        for (Text sibling : component.getSiblings()) {
             appendVisible(sibling, out);
         }
     }
 
-    static boolean press(class_310 mc, Dialogs.View view, Dialogs.Button button, Map<String, String> text) {
-        if (mc.field_1755 instanceof class_11473<?> screen) {
+    static boolean press(MinecraftClient mc, Dialogs.View view, Dialogs.Button button, Map<String, String> text) {
+        if (mc.currentScreen instanceof DialogScreen<?> screen) {
             if (((AccessorOrderDialogScreen)screen).anubis$dialog() != view.dialog()) {
                 return false;
             } else {
-                Map<String, class_11522> values = new HashMap<>();
+                Map<String, ValueGetter> values = new HashMap<>();
 
-                for (class_11424 input : view.dialog().comp_4305().comp_4394()) {
-                    if (input.comp_4313() instanceof class_11444 textInput) {
-                        values.put(input.comp_4312(), class_11522.method_72070(text.getOrDefault(input.comp_4312(), textInput.comp_4354())));
-                    } else if (input.comp_4313() instanceof class_11437 bool) {
-                        values.put(input.comp_4312(), booleanValue(bool));
+                for (DialogInput input : view.dialog().common().inputs()) {
+                    if (input.control() instanceof TextInputControl textInput) {
+                        values.put(input.key(), ValueGetter.of(text.getOrDefault(input.key(), textInput.initial())));
+                    } else if (input.control() instanceof BooleanInputControl bool) {
+                        values.put(input.key(), booleanValue(bool));
                     }
                 }
 
-                Optional<class_2558> event = button.raw().comp_4391().flatMap(action -> action.method_72068(values));
-                screen.method_72141(event);
+                Optional<ClickEvent> event = button.raw().action().flatMap(action -> action.createClickEvent(values));
+                screen.runAction(event);
                 return true;
             }
         } else {
@@ -136,21 +136,21 @@ final class Dialogs {
         }
     }
 
-    static void close(class_310 mc) {
-        if (mc.field_1755 instanceof class_11473<?> screen) {
-            screen.method_25419();
+    static void close(MinecraftClient mc) {
+        if (mc.currentScreen instanceof DialogScreen<?> screen) {
+            screen.close();
         }
     }
 
-    private static class_11522 booleanValue(class_11437 input) {
-        final boolean value = input.comp_4333();
-        return new class_11522() {
-            public String method_72069() {
-                return value ? input.comp_4334() : input.comp_4335();
+    private static ValueGetter booleanValue(BooleanInputControl input) {
+        final boolean value = input.initial();
+        return new ValueGetter() {
+            public String get() {
+                return value ? input.onTrue() : input.onFalse();
             }
 
-            public class_2520 method_72073() {
-                return class_2481.method_23234(value);
+            public NbtElement getAsNbt() {
+                return NbtByte.of(value);
             }
         };
     }
@@ -163,23 +163,23 @@ final class Dialogs {
     }
 
     @Environment(EnvType.CLIENT)
-    record Button(class_11519 raw, String label, String key, class_2561 component) {
+    record Button(DialogActionButtonData raw, String label, String key, Text component) {
         boolean green() {
             boolean[] found = new boolean[]{false};
-            this.component.method_27658((style, text) -> {
-                class_5251 color = style.method_10973();
-                if (!text.isBlank() && color != null && Dialogs.isGreen(color.method_27716())) {
+            this.component.visit((style, text) -> {
+                TextColor color = style.getColor();
+                if (!text.isBlank() && color != null && Dialogs.isGreen(color.getRgb())) {
                     found[0] = true;
                 }
 
                 return Optional.empty();
-            }, class_2583.field_24360);
+            }, Style.EMPTY);
             return found[0];
         }
     }
 
     @Environment(EnvType.CLIENT)
-    record View(class_11419 dialog, String title, List<Dialogs.Button> buttons, List<String> body, List<String> textInputs, List<class_1799> items) {
+    record View(Dialog dialog, String title, List<Dialogs.Button> buttons, List<String> body, List<String> textInputs, List<ItemStack> items) {
         Dialogs.Button find(Predicate<Dialogs.Button> test) {
             for (Dialogs.Button button : this.buttons) {
                 if (test.test(button)) {

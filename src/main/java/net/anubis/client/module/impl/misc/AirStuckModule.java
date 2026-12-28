@@ -5,8 +5,8 @@ import net.anubis.client.module.ClientModule;
 import net.anubis.client.module.ModuleCategory;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2828;
-import net.minecraft.class_9836;
+import net.minecraft.network.packet.c2s.play.ClientTickEndC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 
 @Environment(EnvType.CLIENT)
 public final class AirStuckModule extends ClientModule {
@@ -33,7 +33,7 @@ public final class AirStuckModule extends ClientModule {
     }
 
     private void onPacketSend(PacketSendEvent event) {
-        if (event.packet instanceof class_9836 || event.packet instanceof class_2828) {
+        if (event.packet instanceof ClientTickEndC2SPacket || event.packet instanceof PlayerMoveC2SPacket) {
             event.setCancelled(true);
         }
     }

@@ -8,7 +8,7 @@ import net.anubis.client.module.ModuleCategory;
 import net.anubis.client.module.setting.NumberSetting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 
 @Environment(EnvType.CLIENT)
 public final class RenderDistanceToggleModule extends ClientModule {
@@ -36,7 +36,7 @@ public final class RenderDistanceToggleModule extends ClientModule {
     @Override
     protected void onDisable() {
         if (this.restoring) {
-            this.restore(class_310.method_1551());
+            this.restore(MinecraftClient.getInstance());
         }
     }
 
@@ -44,9 +44,9 @@ public final class RenderDistanceToggleModule extends ClientModule {
         stage = Stage.POST
     )
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1724 != null && mc.field_1687 != null) {
-            int y = mc.field_1724.method_31478();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null && mc.world != null) {
+            int y = mc.player.getBlockY();
             if (!this.restoring && y > this.resetY.getInt() + 2) {
                 this.armed = true;
             }
@@ -55,7 +55,7 @@ public final class RenderDistanceToggleModule extends ClientModule {
                 this.armed = false;
                 this.restoring = true;
                 this.timer = 0;
-                this.savedDistance = (Integer)mc.field_1690.method_42503().method_41753();
+                this.savedDistance = (Integer)mc.options.getViewDistance().getValue();
                 apply(mc, this.lowDistance.getInt());
             } else if (this.restoring && ++this.timer >= 10) {
                 this.restore(mc);
@@ -67,7 +67,7 @@ public final class RenderDistanceToggleModule extends ClientModule {
         }
     }
 
-    private void restore(class_310 mc) {
+    private void restore(MinecraftClient mc) {
         if (this.savedDistance >= 0) {
             apply(mc, this.savedDistance);
         }
@@ -75,8 +75,8 @@ public final class RenderDistanceToggleModule extends ClientModule {
         this.restoring = false;
     }
 
-    private static void apply(class_310 mc, int chunks) {
-        mc.field_1690.method_42503().method_41748(chunks);
-        mc.field_1690.method_1643();
+    private static void apply(MinecraftClient mc, int chunks) {
+        mc.options.getViewDistance().setValue(chunks);
+        mc.options.sendClientSettings();
     }
 }

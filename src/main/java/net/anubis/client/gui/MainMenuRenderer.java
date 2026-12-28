@@ -12,8 +12,8 @@ import net.anubis.client.gui.mainmenu.MenuContext;
 import net.anubis.client.imgui.ImGuiManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_437;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,7 +28,7 @@ final class MainMenuRenderer {
     private long openedAt = System.nanoTime();
     private boolean failed;
 
-    MainMenuRenderer(class_437 screen) {
+    MainMenuRenderer(Screen screen) {
         this.context = new MenuContext(screen, () -> this.accounts.open(ConnectionsPanel.Tab.ACCOUNTS), this.credits::open);
     }
 
@@ -37,14 +37,14 @@ final class MainMenuRenderer {
     }
 
     void render() {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         long now = System.nanoTime();
-        if (mc.method_18506() != null) {
+        if (mc.getOverlay() != null) {
             this.openedAt = now;
         }
 
         ImGuiIO io = ImGui.getIO();
-        boolean live = mc.method_18506() == null;
+        boolean live = mc.getOverlay() == null;
         float t = (float)(now - this.openedAt) / 1.0E9F;
         float mx = io.getMousePosX();
         float my = io.getMousePosY();
@@ -71,9 +71,9 @@ final class MainMenuRenderer {
 
         try {
             DuskMenu.render(this.context);
-        } catch (RuntimeException var16) {
+        } catch (RuntimeException e) {
             if (!this.failed) {
-                LOGGER.error("[Anubis] Main menu failed to render", var16);
+                LOGGER.error("[Anubis] Main menu failed to render", e);
             }
 
             this.failed = true;

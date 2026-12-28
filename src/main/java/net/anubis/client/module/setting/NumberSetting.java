@@ -144,7 +144,7 @@ public final class NumberSetting extends Setting {
         if (element != null && element.isJsonPrimitive()) {
             try {
                 this.value[0] = this.snap(element.getAsFloat());
-            } catch (RuntimeException var3) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

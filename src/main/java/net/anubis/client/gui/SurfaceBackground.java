@@ -218,8 +218,8 @@ public final class SurfaceBackground {
     private static void drawLines(Surface surface, SurfaceBackground.Lines lines) {
         ThemeStore theme = ThemeStore.get();
         float time = theme.animateLines.get() ? (float)ImGui.getTime() * GuiPalette.animationSpeed() : 0.0F;
-        String var4 = surface.background.get();
-        switch (var4) {
+        String str = surface.background.get();
+        switch (str) {
             case "Flow":
                 flow(lines, time);
                 break;

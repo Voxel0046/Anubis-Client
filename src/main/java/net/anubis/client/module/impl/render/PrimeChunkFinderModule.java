@@ -33,52 +33,52 @@ import net.anubis.client.util.ChunkOverlay;
 import net.anubis.client.util.LevelUtil;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_156;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_1923;
-import net.minecraft.class_1944;
-import net.minecraft.class_2231;
-import net.minecraft.class_2246;
-import net.minecraft.class_2248;
-import net.minecraft.class_2269;
-import net.minecraft.class_2309;
-import net.minecraft.class_2312;
-import net.minecraft.class_2315;
-import net.minecraft.class_2338;
-import net.minecraft.class_2350;
-import net.minecraft.class_2377;
-import net.minecraft.class_2401;
-import net.minecraft.class_2426;
-import net.minecraft.class_2428;
-import net.minecraft.class_2436;
-import net.minecraft.class_2453;
-import net.minecraft.class_2457;
-import net.minecraft.class_2459;
-import net.minecraft.class_2537;
-import net.minecraft.class_2561;
-import net.minecraft.class_2665;
-import net.minecraft.class_2667;
-import net.minecraft.class_2671;
-import net.minecraft.class_2672;
-import net.minecraft.class_2676;
-import net.minecraft.class_2678;
-import net.minecraft.class_2680;
-import net.minecraft.class_2804;
-import net.minecraft.class_2806;
-import net.minecraft.class_2818;
-import net.minecraft.class_2826;
-import net.minecraft.class_310;
-import net.minecraft.class_3562;
-import net.minecraft.class_4076;
-import net.minecraft.class_4850;
-import net.minecraft.class_5803;
-import net.minecraft.class_631;
-import net.minecraft.class_638;
-import net.minecraft.class_6606;
-import net.minecraft.class_8886;
-import net.minecraft.class_9848;
-import net.minecraft.class_2338.class_2339;
+import net.minecraft.block.AbstractPressurePlateBlock;
+import net.minecraft.block.AbstractRedstoneGateBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.ButtonBlock;
+import net.minecraft.block.CaveVines;
+import net.minecraft.block.CrafterBlock;
+import net.minecraft.block.DaylightDetectorBlock;
+import net.minecraft.block.DispenserBlock;
+import net.minecraft.block.HopperBlock;
+import net.minecraft.block.LeverBlock;
+import net.minecraft.block.NoteBlock;
+import net.minecraft.block.ObserverBlock;
+import net.minecraft.block.PistonBlock;
+import net.minecraft.block.PistonExtensionBlock;
+import net.minecraft.block.PistonHeadBlock;
+import net.minecraft.block.RedstoneBlock;
+import net.minecraft.block.RedstoneLampBlock;
+import net.minecraft.block.RedstoneTorchBlock;
+import net.minecraft.block.RedstoneWireBlock;
+import net.minecraft.block.TargetBlock;
+import net.minecraft.block.TripwireHookBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientChunkManager;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.network.packet.s2c.play.GameJoinS2CPacket;
+import net.minecraft.network.packet.s2c.play.LightData;
+import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
+import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos.Mutable;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.util.math.ColorHelper;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.LightType;
+import net.minecraft.world.chunk.ChunkNibbleArray;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.chunk.light.ChunkLightingView;
 
 @Environment(EnvType.CLIENT)
 public final class PrimeChunkFinderModule extends ClientModule {
@@ -110,7 +110,7 @@ public final class PrimeChunkFinderModule extends ClientModule {
     private final Long2ObjectOpenHashMap<long[]> oreSections = new Long2ObjectOpenHashMap();
     private final Long2ObjectOpenHashMap<int[]> lampSections = new Long2ObjectOpenHashMap();
     private final Long2LongOpenHashMap goneLamps = new Long2LongOpenHashMap();
-    private final class_2339 cursor = new class_2339();
+    private final Mutable cursor = new Mutable();
     private final Long2LongOpenHashMap redstoneNotified = new Long2LongOpenHashMap();
 
     public PrimeChunkFinderModule() {
@@ -138,28 +138,28 @@ public final class PrimeChunkFinderModule extends ClientModule {
     }
 
     private void onPacket(PacketReceiveNettyEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (event.packet instanceof class_2678) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (event.packet instanceof GameJoinS2CPacket) {
             mc.execute(() -> {
                 if (this.isEnabled()) {
                     this.reset();
                 }
             });
-        } else if (event.packet instanceof class_2672 packet) {
-            int chunkX = packet.method_11523();
-            int chunkZ = packet.method_11524();
-            class_6606 data = packet.method_38599();
+        } else if (event.packet instanceof ChunkDataS2CPacket packet) {
+            int chunkX = packet.getChunkX();
+            int chunkZ = packet.getChunkZ();
+            LightData data = packet.getLightData();
             mc.execute(() -> {
-                if (this.isEnabled() && mc.field_1687 != null) {
+                if (this.isEnabled() && mc.world != null) {
                     this.baselineChunk(chunkX, chunkZ, data);
                 }
             });
-        } else if (event.packet instanceof class_2676 packet) {
-            int chunkX = packet.method_11558();
-            int chunkZ = packet.method_11554();
-            class_6606 data = packet.method_38600();
+        } else if (event.packet instanceof LightUpdateS2CPacket packet) {
+            int chunkX = packet.getChunkX();
+            int chunkZ = packet.getChunkZ();
+            LightData data = packet.getData();
             mc.execute(() -> {
-                if (this.isEnabled() && mc.field_1687 != null) {
+                if (this.isEnabled() && mc.world != null) {
                     this.detectChanges(chunkX, chunkZ, data);
                 }
             });
@@ -168,7 +168,7 @@ public final class PrimeChunkFinderModule extends ClientModule {
 
     @EventHandler
     public void onBlockUpdate(BlockUpdateEvent event) {
-        if (event.oldState != event.newState && class_310.method_1551().field_1687 != null) {
+        if (event.oldState != event.newState && MinecraftClient.getInstance().world != null) {
             this.rememberGoneLamp(event.pos, event.oldState, event.newState);
             this.detectRedstone(event.pos, event.oldState, event.newState);
         }
@@ -178,26 +178,26 @@ public final class PrimeChunkFinderModule extends ClientModule {
         stage = Stage.POST
     )
     public void onTick(TickEvent event) {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) {
             this.reset();
         } else {
-            if (mc.field_1724 != null && mc.field_1724.method_23318() < 0.0) {
-                this.passedChunks.add(mc.field_1724.method_31476().method_8324());
+            if (mc.player != null && mc.player.getY() < 0.0) {
+                this.passedChunks.add(mc.player.getChunkPos().toLong());
             }
 
             this.forgetOldLamps();
-            this.refreshShown(mc.field_1687);
+            this.refreshShown(mc.world);
         }
     }
 
-    private void refreshShown(class_638 level) {
+    private void refreshShown(ClientWorld level) {
         this.shownChunks.clear();
-        LongListIterator var2 = this.flaggedChunks.iterator();
+        LongListIterator longListIterator = this.flaggedChunks.iterator();
 
-        while (var2.hasNext()) {
-            long key = (Long)var2.next();
-            if (LevelUtil.isLoaded(level, class_1923.method_8325(key), class_1923.method_8332(key))) {
+        while (longListIterator.hasNext()) {
+            long key = (Long)longListIterator.next();
+            if (LevelUtil.isLoaded(level, ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key))) {
                 this.shownChunks.add(key);
             }
         }
@@ -205,11 +205,11 @@ public final class PrimeChunkFinderModule extends ClientModule {
 
     @EventHandler
     public void onRender3D(Render3DEvent event) {
-        if (!this.shownChunks.isEmpty() && class_310.method_1551().field_1687 != null) {
+        if (!this.shownChunks.isEmpty() && MinecraftClient.getInstance().world != null) {
             int fill = this.chunkColor.argb();
             this.chunkOverlay.draw(this.shownChunks, fill, event.partialTick);
             if (this.tracers.get()) {
-                this.chunkAreas.drawTracers(this.shownChunks, 63.0, class_9848.method_61334(fill));
+                this.chunkAreas.drawTracers(this.shownChunks, 63.0, ColorHelper.fullAlpha(fill));
             }
         }
     }
@@ -224,16 +224,16 @@ public final class PrimeChunkFinderModule extends ClientModule {
     }
 
     private void snapshotLoadedChunks() {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 != null && mc.field_1724 != null) {
-            int centerX = mc.field_1724.method_31477() >> 4;
-            int centerZ = mc.field_1724.method_31479() >> 4;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null && mc.player != null) {
+            int centerX = mc.player.getBlockX() >> 4;
+            int centerZ = mc.player.getBlockZ() >> 4;
 
             for (int chunkX = centerX - 32; chunkX <= centerX + 32; chunkX++) {
                 for (int chunkZ = centerZ - 32; chunkZ <= centerZ + 32; chunkZ++) {
                     Map<Integer, byte[]> sections = this.snapshotChunk(chunkX, chunkZ);
                     if (sections != null) {
-                        this.chunkLight.put(class_1923.method_8331(chunkX, chunkZ), sections);
+                        this.chunkLight.put(ChunkPos.toLong(chunkX, chunkZ), sections);
                     }
                 }
             }
@@ -243,21 +243,21 @@ public final class PrimeChunkFinderModule extends ClientModule {
     }
 
     private Map<Integer, byte[]> snapshotChunk(int chunkX, int chunkZ) {
-        class_638 level = class_310.method_1551().field_1687;
+        ClientWorld level = MinecraftClient.getInstance().world;
         if (level == null) {
             return null;
         } else {
-            class_631 chunkSource = level.method_2935();
-            if (!chunkSource.method_12123(chunkX, chunkZ)) {
+            ClientChunkManager chunkSource = level.getChunkManager();
+            if (!chunkSource.isChunkLoaded(chunkX, chunkZ)) {
                 return null;
             } else {
-                class_3562 blockLight = chunkSource.method_12130().method_15562(class_1944.field_9282);
+                ChunkLightingView blockLight = chunkSource.getLightingProvider().get(LightType.BLOCK);
                 Map<Integer, byte[]> sections = this.createZeroedChunk();
 
                 for (int sectionY = this.bottomSection(); sectionY <= this.topSection(); sectionY++) {
-                    class_2804 layer = blockLight.method_15544(class_4076.method_18676(chunkX, sectionY, chunkZ));
-                    if (layer != null && !layer.method_51379(0)) {
-                        sections.put(sectionY, Arrays.copyOf(layer.method_12137(), 2048));
+                    ChunkNibbleArray layer = blockLight.getLightSection(ChunkSectionPos.from(chunkX, sectionY, chunkZ));
+                    if (layer != null && !layer.isUninitialized(0)) {
+                        sections.put(sectionY, Arrays.copyOf(layer.asByteArray(), 2048));
                     }
                 }
 
@@ -266,16 +266,16 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private void baselineChunk(int chunkX, int chunkZ, class_6606 data) {
+    private void baselineChunk(int chunkX, int chunkZ, LightData data) {
         Map<Integer, byte[]> sections = this.createZeroedChunk();
         this.applyInitializedSections(data, sections, chunkX, chunkZ, false, null);
         this.applyUninitializedSections(data, sections, chunkX, chunkZ, false, null);
-        this.chunkLight.put(class_1923.method_8331(chunkX, chunkZ), sections);
+        this.chunkLight.put(ChunkPos.toLong(chunkX, chunkZ), sections);
         this.trimChunkCache();
     }
 
-    private void detectChanges(int chunkX, int chunkZ, class_6606 data) {
-        long key = class_1923.method_8331(chunkX, chunkZ);
+    private void detectChanges(int chunkX, int chunkZ, LightData data) {
+        long key = ChunkPos.toLong(chunkX, chunkZ);
         this.checkedSections.clear();
         this.amethystSections.clear();
         this.oreSections.clear();
@@ -299,27 +299,27 @@ public final class PrimeChunkFinderModule extends ClientModule {
             this.flagChunk(key);
             if (this.notificationsOn()) {
                 ChallengeToast.addOrUpdate(
-                    new class_1799(class_1802.field_8733),
+                    new ItemStack(Items.EMERALD_BLOCK),
                     this.name(),
-                    class_2561.method_43470(summary.x + ", " + summary.y + ", " + summary.z),
+                    Text.literal(summary.x + ", " + summary.y + ", " + summary.z),
                     this.sound.get()
                 );
             }
         }
     }
 
-    private void rememberGoneLamp(class_2338 pos, class_2680 previous, class_2680 state) {
+    private void rememberGoneLamp(BlockPos pos, BlockState previous, BlockState state) {
         if (isLamp(previous)) {
-            int light = previous.method_26213();
-            if (!isLamp(state) || state.method_26213() < light) {
-                this.goneLamps.put(pos.method_10063(), class_156.method_658() + 5000L << 4 | light);
+            int light = previous.getLuminance();
+            if (!isLamp(state) || state.getLuminance() < light) {
+                this.goneLamps.put(pos.asLong(), Util.getMeasuringTimeMs() + 5000L << 4 | light);
             }
         }
     }
 
     private void forgetOldLamps() {
         if (!this.goneLamps.isEmpty()) {
-            long now = class_156.method_658();
+            long now = Util.getMeasuringTimeMs();
             LongIterator it = this.goneLamps.values().iterator();
 
             while (it.hasNext()) {
@@ -330,18 +330,18 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private void detectRedstone(class_2338 pos, class_2680 previous, class_2680 state) {
-        if (!(pos.method_10264() >= 0.0) && (isRedstone(state) || isRedstone(previous))) {
-            long key = class_1923.method_8331(pos.method_10263() >> 4, pos.method_10260() >> 4);
+    private void detectRedstone(BlockPos pos, BlockState previous, BlockState state) {
+        if (!(pos.getY() >= 0.0) && (isRedstone(state) || isRedstone(previous))) {
+            long key = ChunkPos.toLong(pos.getX() >> 4, pos.getZ() >> 4);
             if (!this.isOwnChunk(key)) {
                 this.flagChunk(key);
-                long now = class_156.method_658();
+                long now = Util.getMeasuringTimeMs();
                 if (this.notificationsOn() && now - this.redstoneNotified.get(key) >= 15000L) {
                     this.redstoneNotified.put(key, now);
                     ChallengeToast.addOrUpdate(
-                        new class_1799(class_1802.field_8725),
+                        new ItemStack(Items.REDSTONE),
                         this.name(),
-                        class_2561.method_43470("Redstone " + pos.method_10263() + ", " + pos.method_10264() + ", " + pos.method_10260()),
+                        Text.literal("Redstone " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
                         this.sound.get()
                     );
                 }
@@ -349,43 +349,43 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private static boolean isRedstone(class_2680 state) {
-        class_2248 block = state.method_26204();
-        return block instanceof class_2457
-            || block instanceof class_2312
-            || block instanceof class_2459
-            || block instanceof class_2453
-            || block instanceof class_2426
-            || block instanceof class_2665
-            || block instanceof class_2671
-            || block instanceof class_2667
-            || block instanceof class_2315
-            || block instanceof class_2377
-            || block instanceof class_2428
-            || block instanceof class_2309
-            || block instanceof class_2401
-            || block instanceof class_2269
-            || block instanceof class_2231
-            || block instanceof class_2537
-            || block instanceof class_4850
-            || block instanceof class_8886
-            || block instanceof class_2436;
+    private static boolean isRedstone(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof RedstoneWireBlock
+            || block instanceof AbstractRedstoneGateBlock
+            || block instanceof RedstoneTorchBlock
+            || block instanceof RedstoneLampBlock
+            || block instanceof ObserverBlock
+            || block instanceof PistonBlock
+            || block instanceof PistonHeadBlock
+            || block instanceof PistonExtensionBlock
+            || block instanceof DispenserBlock
+            || block instanceof HopperBlock
+            || block instanceof NoteBlock
+            || block instanceof DaylightDetectorBlock
+            || block instanceof LeverBlock
+            || block instanceof ButtonBlock
+            || block instanceof AbstractPressurePlateBlock
+            || block instanceof TripwireHookBlock
+            || block instanceof TargetBlock
+            || block instanceof CrafterBlock
+            || block instanceof RedstoneBlock;
     }
 
     private boolean isOwnChunk(long key) {
         if (this.passedChunks.contains(key)) {
             return true;
         } else {
-            class_310 mc = class_310.method_1551();
-            return mc.field_1724 != null && mc.field_1724.method_31476().method_8324() == key;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            return mc.player != null && mc.player.getChunkPos().toLong() == key;
         }
     }
 
     private void applyInitializedSections(
-        class_6606 data, Map<Integer, byte[]> sections, int chunkX, int chunkZ, boolean compare, PrimeChunkFinderModule.ChangeSummary summary
+        LightData data, Map<Integer, byte[]> sections, int chunkX, int chunkZ, boolean compare, PrimeChunkFinderModule.ChangeSummary summary
     ) {
-        BitSet mask = data.method_38608();
-        List<byte[]> updates = data.method_38610();
+        BitSet mask = data.getInitedBlock();
+        List<byte[]> updates = data.getBlockNibbles();
         int next = 0;
 
         for (int bit = mask.nextSetBit(0); bit >= 0 && next < updates.size(); bit = mask.nextSetBit(bit + 1)) {
@@ -398,9 +398,9 @@ public final class PrimeChunkFinderModule extends ClientModule {
     }
 
     private void applyUninitializedSections(
-        class_6606 data, Map<Integer, byte[]> sections, int chunkX, int chunkZ, boolean compare, PrimeChunkFinderModule.ChangeSummary summary
+        LightData data, Map<Integer, byte[]> sections, int chunkX, int chunkZ, boolean compare, PrimeChunkFinderModule.ChangeSummary summary
     ) {
-        BitSet empty = data.method_38609();
+        BitSet empty = data.getUninitedBlock();
 
         for (int bit = empty.nextSetBit(0); bit >= 0; bit = empty.nextSetBit(bit + 1)) {
             int sectionY = this.lightSectionY(bit);
@@ -450,7 +450,7 @@ public final class PrimeChunkFinderModule extends ClientModule {
         if (value > 14) {
             return false;
         } else {
-            class_638 level = class_310.method_1551().field_1687;
+            ClientWorld level = MinecraftClient.getInstance().world;
             if (level == null) {
                 return false;
             } else {
@@ -472,17 +472,17 @@ public final class PrimeChunkFinderModule extends ClientModule {
                     }
                 }
 
-                long now = class_156.method_658();
-                ObjectIterator var19 = this.goneLamps.long2LongEntrySet().iterator();
+                long now = Util.getMeasuringTimeMs();
+                ObjectIterator objectIterator = this.goneLamps.long2LongEntrySet().iterator();
 
-                while (var19.hasNext()) {
-                    Entry gone = (Entry)var19.next();
+                while (objectIterator.hasNext()) {
+                    Entry gone = (Entry)objectIterator.next();
                     long packed = gone.getLongValue();
                     if (packed >>> 4 >= now) {
                         long pos = gone.getLongKey();
-                        int distance = Math.abs(class_2338.method_10061(pos) - x)
-                            + Math.abs(class_2338.method_10071(pos) - y)
-                            + Math.abs(class_2338.method_10083(pos) - z);
+                        int distance = Math.abs(BlockPos.unpackLongX(pos) - x)
+                            + Math.abs(BlockPos.unpackLongY(pos) - y)
+                            + Math.abs(BlockPos.unpackLongZ(pos) - z);
                         if (distance <= (int)(packed & 15L) - value) {
                             return true;
                         }
@@ -494,8 +494,8 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private int[] lamps(class_638 level, int sectionX, int sectionY, int sectionZ) {
-        long key = class_4076.method_18685(sectionX, sectionY, sectionZ);
+    private int[] lamps(ClientWorld level, int sectionX, int sectionY, int sectionZ) {
+        long key = ChunkSectionPos.asLong(sectionX, sectionY, sectionZ);
         int[] cached = (int[])this.lampSections.get(key);
         if (cached != null) {
             return cached;
@@ -506,20 +506,20 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private static int[] scanLamps(class_638 level, int sectionX, int sectionY, int sectionZ) {
-        if (sectionY >= level.method_32891() && sectionY <= level.method_31597()) {
-            class_2818 chunk = level.method_2935().method_2857(sectionX, sectionZ, class_2806.field_12803, false);
+    private static int[] scanLamps(ClientWorld level, int sectionX, int sectionY, int sectionZ) {
+        if (sectionY >= level.getBottomSectionCoord() && sectionY <= level.getTopSectionCoord()) {
+            WorldChunk chunk = level.getChunkManager().getChunk(sectionX, sectionZ, ChunkStatus.FULL, false);
             if (chunk == null) {
                 return NO_LAMPS;
             } else {
-                class_2826 section = chunk.method_38259(chunk.method_31603(sectionY));
-                if (!section.method_38292() && section.method_12265().method_19526(PrimeChunkFinderModule::isLamp)) {
+                ChunkSection section = chunk.getSection(chunk.sectionCoordToIndex(sectionY));
+                if (!section.isEmpty() && section.getBlockStateContainer().hasAny(PrimeChunkFinderModule::isLamp)) {
                     IntArrayList lamps = new IntArrayList();
 
                     for (int index = 0; index < 4096; index++) {
-                        class_2680 state = section.method_12254(index & 15, index >>> 8, index >>> 4 & 15);
+                        BlockState state = section.getBlockState(index & 15, index >>> 8, index >>> 4 & 15);
                         if (isLamp(state)) {
-                            lamps.add(index << 4 | state.method_26213());
+                            lamps.add(index << 4 | state.getLuminance());
                         }
                     }
 
@@ -533,21 +533,21 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private static boolean isLamp(class_2680 state) {
-        return state.method_27852(class_2246.field_10336)
-            || state.method_27852(class_2246.field_10099)
-            || state.method_27852(class_2246.field_22092)
-            || state.method_27852(class_2246.field_22093)
-            || state.method_27852(class_2246.field_61902)
-            || state.method_27852(class_2246.field_61903)
-            || class_5803.method_33618(state);
+    private static boolean isLamp(BlockState state) {
+        return state.isOf(Blocks.TORCH)
+            || state.isOf(Blocks.WALL_TORCH)
+            || state.isOf(Blocks.SOUL_TORCH)
+            || state.isOf(Blocks.SOUL_WALL_TORCH)
+            || state.isOf(Blocks.COPPER_TORCH)
+            || state.isOf(Blocks.COPPER_WALL_TORCH)
+            || CaveVines.hasBerries(state);
     }
 
     private boolean fromAmethyst(int x, int y, int z, int oldValue, int newValue) {
         if (Math.max(oldValue, newValue) > 5) {
             return false;
         } else {
-            class_638 level = class_310.method_1551().field_1687;
+            ClientWorld level = MinecraftClient.getInstance().world;
             if (level != null && this.amethystSectionNear(level, x, y, z)) {
                 for (int dx = -5; dx <= 5; dx++) {
                     int restX = 5 - Math.abs(dx);
@@ -556,7 +556,7 @@ public final class PrimeChunkFinderModule extends ClientModule {
                         int restY = restX - Math.abs(dy);
 
                         for (int dz = -restY; dz <= restY; dz++) {
-                            if (isAmethyst(level.method_8320(this.cursor.method_10103(x + dx, y + dy, z + dz)))) {
+                            if (isAmethyst(level.getBlockState(this.cursor.set(x + dx, y + dy, z + dz)))) {
                                 return true;
                             }
                         }
@@ -570,11 +570,11 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private boolean amethystSectionNear(class_638 level, int x, int y, int z) {
+    private boolean amethystSectionNear(ClientWorld level, int x, int y, int z) {
         for (int sx = x - 5 >> 4; sx <= x + 5 >> 4; sx++) {
             for (int sy = y - 5 >> 4; sy <= y + 5 >> 4; sy++) {
                 for (int sz = z - 5 >> 4; sz <= z + 5 >> 4; sz++) {
-                    long key = class_4076.method_18685(sx, sy, sz);
+                    long key = ChunkSectionPos.asLong(sx, sy, sz);
                     if (this.checkedSections.add(key) && sectionHasAmethyst(level, sx, sy, sz)) {
                         this.amethystSections.add(key);
                     }
@@ -589,14 +589,14 @@ public final class PrimeChunkFinderModule extends ClientModule {
         return false;
     }
 
-    private static boolean sectionHasAmethyst(class_638 level, int sectionX, int sectionY, int sectionZ) {
-        if (sectionY >= level.method_32891() && sectionY <= level.method_31597()) {
-            class_2818 chunk = level.method_2935().method_2857(sectionX, sectionZ, class_2806.field_12803, false);
+    private static boolean sectionHasAmethyst(ClientWorld level, int sectionX, int sectionY, int sectionZ) {
+        if (sectionY >= level.getBottomSectionCoord() && sectionY <= level.getTopSectionCoord()) {
+            WorldChunk chunk = level.getChunkManager().getChunk(sectionX, sectionZ, ChunkStatus.FULL, false);
             if (chunk == null) {
                 return false;
             } else {
-                class_2826 section = chunk.method_38259(chunk.method_31603(sectionY));
-                return !section.method_38292() && section.method_12265().method_19526(PrimeChunkFinderModule::isAmethyst);
+                ChunkSection section = chunk.getSection(chunk.sectionCoordToIndex(sectionY));
+                return !section.isEmpty() && section.getBlockStateContainer().hasAny(PrimeChunkFinderModule::isAmethyst);
             }
         } else {
             return false;
@@ -607,7 +607,7 @@ public final class PrimeChunkFinderModule extends ClientModule {
         if (value > 9) {
             return false;
         } else {
-            class_638 level = class_310.method_1551().field_1687;
+            ClientWorld level = MinecraftClient.getInstance().world;
             if (level == null) {
                 return false;
             } else {
@@ -617,9 +617,9 @@ public final class PrimeChunkFinderModule extends ClientModule {
                     for (int sy = y - reach >> 4; sy <= y + reach >> 4; sy++) {
                         for (int sz = z - reach >> 4; sz <= z + reach >> 4; sz++) {
                             for (long ore : this.exposedOres(level, sx, sy, sz)) {
-                                int distance = Math.abs(class_2338.method_10061(ore) - x)
-                                    + Math.abs(class_2338.method_10071(ore) - y)
-                                    + Math.abs(class_2338.method_10083(ore) - z);
+                                int distance = Math.abs(BlockPos.unpackLongX(ore) - x)
+                                    + Math.abs(BlockPos.unpackLongY(ore) - y)
+                                    + Math.abs(BlockPos.unpackLongZ(ore) - z);
                                 if (distance <= reach) {
                                     return true;
                                 }
@@ -633,8 +633,8 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private long[] exposedOres(class_638 level, int sectionX, int sectionY, int sectionZ) {
-        long key = class_4076.method_18685(sectionX, sectionY, sectionZ);
+    private long[] exposedOres(ClientWorld level, int sectionX, int sectionY, int sectionZ) {
+        long key = ChunkSectionPos.asLong(sectionX, sectionY, sectionZ);
         long[] cached = (long[])this.oreSections.get(key);
         if (cached != null) {
             return cached;
@@ -645,25 +645,25 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private long[] scanExposedOres(class_638 level, int sectionX, int sectionY, int sectionZ) {
-        if (sectionY >= level.method_32891() && sectionY <= level.method_31597()) {
-            class_2818 chunk = level.method_2935().method_2857(sectionX, sectionZ, class_2806.field_12803, false);
+    private long[] scanExposedOres(ClientWorld level, int sectionX, int sectionY, int sectionZ) {
+        if (sectionY >= level.getBottomSectionCoord() && sectionY <= level.getTopSectionCoord()) {
+            WorldChunk chunk = level.getChunkManager().getChunk(sectionX, sectionZ, ChunkStatus.FULL, false);
             if (chunk == null) {
                 return NO_ORES;
             } else {
-                class_2826 section = chunk.method_38259(chunk.method_31603(sectionY));
-                if (!section.method_38292() && section.method_12265().method_19526(PrimeChunkFinderModule::isRedstoneOre)) {
+                ChunkSection section = chunk.getSection(chunk.sectionCoordToIndex(sectionY));
+                if (!section.isEmpty() && section.getBlockStateContainer().hasAny(PrimeChunkFinderModule::isRedstoneOre)) {
                     LongArrayList ores = new LongArrayList();
 
                     for (int ly = 0; ly < 16; ly++) {
                         for (int lz = 0; lz < 16; lz++) {
                             for (int lx = 0; lx < 16; lx++) {
-                                if (isRedstoneOre(section.method_12254(lx, ly, lz))) {
+                                if (isRedstoneOre(section.getBlockState(lx, ly, lz))) {
                                     int wx = (sectionX << 4) + lx;
                                     int wy = (sectionY << 4) + ly;
                                     int wz = (sectionZ << 4) + lz;
                                     if (this.exposed(level, wx, wy, wz)) {
-                                        ores.add(class_2338.method_10064(wx, wy, wz));
+                                        ores.add(BlockPos.asLong(wx, wy, wz));
                                     }
                                 }
                             }
@@ -680,12 +680,12 @@ public final class PrimeChunkFinderModule extends ClientModule {
         }
     }
 
-    private boolean exposed(class_638 level, int x, int y, int z) {
-        for (class_2350 direction : class_2350.values()) {
-            class_2680 neighbour = level.method_8320(
-                this.cursor.method_10103(x + direction.method_10148(), y + direction.method_10164(), z + direction.method_10165())
+    private boolean exposed(ClientWorld level, int x, int y, int z) {
+        for (Direction direction : Direction.values()) {
+            BlockState neighbour = level.getBlockState(
+                this.cursor.set(x + direction.getOffsetX(), y + direction.getOffsetY(), z + direction.getOffsetZ())
             );
-            if (neighbour.method_26215() || !neighbour.method_26225()) {
+            if (neighbour.isAir() || !neighbour.isOpaque()) {
                 return true;
             }
         }
@@ -693,17 +693,17 @@ public final class PrimeChunkFinderModule extends ClientModule {
         return false;
     }
 
-    private static boolean isRedstoneOre(class_2680 state) {
-        return state.method_27852(class_2246.field_10080) || state.method_27852(class_2246.field_29030);
+    private static boolean isRedstoneOre(BlockState state) {
+        return state.isOf(Blocks.REDSTONE_ORE) || state.isOf(Blocks.DEEPSLATE_REDSTONE_ORE);
     }
 
-    private static boolean isAmethyst(class_2680 state) {
-        return state.method_27852(class_2246.field_27161)
-            || state.method_27852(class_2246.field_27162)
-            || state.method_27852(class_2246.field_27163)
-            || state.method_27852(class_2246.field_27164)
-            || state.method_27852(class_2246.field_27160)
-            || state.method_27852(class_2246.field_27159);
+    private static boolean isAmethyst(BlockState state) {
+        return state.isOf(Blocks.AMETHYST_CLUSTER)
+            || state.isOf(Blocks.LARGE_AMETHYST_BUD)
+            || state.isOf(Blocks.MEDIUM_AMETHYST_BUD)
+            || state.isOf(Blocks.SMALL_AMETHYST_BUD)
+            || state.isOf(Blocks.BUDDING_AMETHYST)
+            || state.isOf(Blocks.AMETHYST_BLOCK);
     }
 
     private Map<Integer, byte[]> createZeroedChunk() {
@@ -717,16 +717,16 @@ public final class PrimeChunkFinderModule extends ClientModule {
     }
 
     private int lightSectionY(int index) {
-        class_638 level = class_310.method_1551().field_1687;
-        return level == null ? Integer.MIN_VALUE : level.method_2935().method_12130().method_31929() + index;
+        ClientWorld level = MinecraftClient.getInstance().world;
+        return level == null ? Integer.MIN_VALUE : level.getChunkManager().getLightingProvider().getBottomY() + index;
     }
 
     private int bottomSection() {
-        return class_310.method_1551().field_1687.method_32891();
+        return MinecraftClient.getInstance().world.getBottomSectionCoord();
     }
 
     private int topSection() {
-        return class_310.method_1551().field_1687.method_31597();
+        return MinecraftClient.getInstance().world.getTopSectionCoord();
     }
 
     private boolean isWorldSection(int sectionY) {

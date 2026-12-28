@@ -2,38 +2,38 @@ package net.anubis.client.module.impl.render.character;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10055;
-import net.minecraft.class_11659;
-import net.minecraft.class_1306;
-import net.minecraft.class_3883;
-import net.minecraft.class_3887;
-import net.minecraft.class_4587;
-import net.minecraft.class_591;
-import net.minecraft.class_630;
+import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Arm;
 
 @Environment(EnvType.CLIENT)
-public final class CharacterLayer extends class_3887<class_10055, class_591> {
-    public CharacterLayer(class_3883<class_10055, class_591> parent) {
+public final class CharacterLayer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
+    public CharacterLayer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> parent) {
         super(parent);
     }
 
     @Override
-    public void method_4199(class_4587 poseStack, class_11659 collector, int light, class_10055 state, float yRot, float xRot) {
+    public void render(MatrixStack poseStack, OrderedRenderCommandQueue collector, int light, PlayerEntityRenderState state, float yRot, float xRot) {
         this.submit(poseStack, collector, light, state, yRot, xRot);
     }
 
-    public void submit(class_4587 poseStack, class_11659 collector, int light, class_10055 state, float yRot, float xRot) {
+    public void submit(MatrixStack poseStack, OrderedRenderCommandQueue collector, int light, PlayerEntityRenderState state, float yRot, float xRot) {
         WornCharacter worn = CharacterModule.worn(state);
-        if (worn != null && (!state.field_53333 || !state.field_53461)) {
-            CharacterRenderer.submit(worn, (class_591)this.method_17165(), poseStack, collector, light, state);
+        if (worn != null && (!state.invisible || !state.invisibleToPlayer)) {
+            CharacterRenderer.submit(worn, (PlayerEntityModel)this.getContextModel(), poseStack, collector, light, state);
         }
     }
 
-    public static boolean firstPersonHand(class_591 model, class_4587 poseStack, class_11659 collector, int light, class_630 arm) {
+    public static boolean firstPersonHand(PlayerEntityModel model, MatrixStack poseStack, OrderedRenderCommandQueue collector, int light, ModelPart arm) {
         return CharacterRenderer.firstPersonHand(model, poseStack, collector, light, arm);
     }
 
-    public static boolean translateToHand(class_591 model, class_10055 state, class_1306 arm, class_4587 poseStack) {
+    public static boolean translateToHand(PlayerEntityModel model, PlayerEntityRenderState state, Arm arm, MatrixStack poseStack) {
         return CharacterRenderer.translateToHand(model, state, arm, poseStack);
     }
 }

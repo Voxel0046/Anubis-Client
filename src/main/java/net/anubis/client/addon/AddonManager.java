@@ -76,8 +76,8 @@ public final class AddonManager {
         List<EntrypointContainer<AnubisAddon>> containers;
         try {
             containers = FabricLoader.getInstance().getEntrypointContainers("anubis", AnubisAddon.class);
-        } catch (LinkageError | RuntimeException var8) {
-            LOGGER.error("[Anubis] Could not list addons; starting without them", var8);
+        } catch (LinkageError | RuntimeException e) {
+            LOGGER.error("[Anubis] Could not list addons; starting without them", e);
             return created;
         }
 
@@ -89,8 +89,8 @@ public final class AddonManager {
             try {
                 addon = (AnubisAddon)container.getEntrypoint();
                 pkg = addon.getPackage();
-            } catch (LinkageError | RuntimeException var9) {
-                LOGGER.error("[Anubis] Addon {} ({}) could not be created and is skipped", new Object[]{metadata.getName(), metadata.getId(), var9});
+            } catch (LinkageError | RuntimeException e) {
+                LOGGER.error("[Anubis] Addon {} ({}) could not be created and is skipped", new Object[]{metadata.getName(), metadata.getId(), e});
                 continue;
             }
 
@@ -139,8 +139,8 @@ public final class AddonManager {
         try {
             action.accept(addon);
             return true;
-        } catch (LinkageError | RuntimeException var4) {
-            LOGGER.error("[Anubis] Addon {} failed to {} and is skipped{}", new Object[]{addon.name(), step, reportHint(addon), var4});
+        } catch (LinkageError | RuntimeException e) {
+            LOGGER.error("[Anubis] Addon {} failed to {} and is skipped{}", new Object[]{addon.name(), step, reportHint(addon), e});
             return false;
         }
     }
@@ -150,7 +150,7 @@ public final class AddonManager {
             AnubisAddon.GithubRepo repo = addon.getRepo();
             String where = repo != null ? repo.url() + "/issues" : addon.getWebsite();
             return where != null ? " - report it at " + where : "";
-        } catch (LinkageError | RuntimeException var3) {
+        } catch (LinkageError | RuntimeException ignored) {
             return "";
         }
     }

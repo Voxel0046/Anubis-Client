@@ -1,14 +1,14 @@
 package net.anubis.client.module.impl.movement.entitycontrol;
 
-import com.example.client.mixin.AccessorBoatFlyServerboundMoveVehiclePacket;
+import net.anubis.client.mixin.AccessorBoatFlyServerboundMoveVehiclePacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1297;
-import net.minecraft.class_243;
-import net.minecraft.class_2833;
-import net.minecraft.class_310;
-import net.minecraft.class_634;
-import net.minecraft.class_746;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(EnvType.CLIENT)
 public final class VehicleAntiKick {
@@ -16,13 +16,13 @@ public final class VehicleAntiKick {
     private int delayLeft;
     private double lastPacketY = Double.MAX_VALUE;
     private boolean sentPacket;
-    private class_1297 trackedVehicle;
+    private Entity trackedVehicle;
 
     public void start(int delay) {
         this.delayLeft = delay;
         this.forget();
-        class_746 player = class_310.method_1551().field_1724;
-        this.trackedVehicle = player != null ? player.method_5854() : null;
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        this.trackedVehicle = player != null ? player.getVehicle() : null;
     }
 
     public void stop() {
@@ -30,18 +30,18 @@ public final class VehicleAntiKick {
     }
 
     public void tick() {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        class_1297 vehicle = player != null ? player.method_5854() : null;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        Entity vehicle = player != null ? player.getVehicle() : null;
         this.trackVehicle(vehicle);
         if (this.sentPacket) {
-            class_634 connection = mc.method_1562();
+            ClientPlayNetworkHandler connection = mc.getNetworkHandler();
             if (vehicle != null && connection != null && this.lastPacketY != Double.MAX_VALUE) {
-                class_2833 current = class_2833.method_65307(vehicle);
-                class_243 pos = current.comp_3350();
-                connection.method_52787(
-                    new class_2833(
-                        new class_243(pos.field_1352, this.lastPacketY, pos.field_1350), current.comp_3351(), current.comp_3352(), current.comp_3353()
+                VehicleMoveC2SPacket current = VehicleMoveC2SPacket.fromVehicle(vehicle);
+                Vec3d pos = current.position();
+                connection.sendPacket(
+                    new VehicleMoveC2SPacket(
+                        new Vec3d(pos.x, this.lastPacketY, pos.z), current.yaw(), current.pitch(), current.onGround()
                     )
                 );
             }
@@ -54,22 +54,22 @@ public final class VehicleAntiKick {
         }
     }
 
-    public void onPacketSend(class_2833 packet, int delay) {
-        class_310 mc = class_310.method_1551();
-        if (mc.method_18854()) {
-            class_746 player = mc.field_1724;
-            class_1297 vehicle = player != null ? player.method_5854() : null;
+    public void onPacketSend(VehicleMoveC2SPacket packet, int delay) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.isOnThread()) {
+            ClientPlayerEntity player = mc.player;
+            Entity vehicle = player != null ? player.getVehicle() : null;
             if (vehicle != null) {
                 this.trackVehicle(vehicle);
-                class_243 pos = packet.comp_3350();
-                double currentY = pos.field_1351;
+                Vec3d pos = packet.position();
+                double currentY = pos.y;
                 if (this.delayLeft <= 0
                     && !this.sentPacket
                     && this.shouldFlyDown(currentY)
                     && EntityControlVehicleHook.isOnAir(vehicle)
-                    && !vehicle.method_70987()) {
+                    && !vehicle.isFlyingVehicle()) {
                     ((AccessorBoatFlyServerboundMoveVehiclePacket)(Object)packet)
-                        .anubis$setPosition(new class_243(pos.field_1352, this.lastPacketY - 0.0313, pos.field_1350));
+                        .anubis$setPosition(new Vec3d(pos.x, this.lastPacketY - 0.0313, pos.z));
                     this.sentPacket = true;
                     this.delayLeft = delay;
                 }
@@ -88,7 +88,7 @@ public final class VehicleAntiKick {
         return currentY >= this.lastPacketY ? true : this.lastPacketY - currentY < 0.0313;
     }
 
-    private void trackVehicle(class_1297 vehicle) {
+    private void trackVehicle(Entity vehicle) {
         if (vehicle != this.trackedVehicle) {
             this.trackedVehicle = vehicle;
             this.forget();

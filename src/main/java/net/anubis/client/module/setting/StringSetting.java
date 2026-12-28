@@ -91,7 +91,7 @@ public final class StringSetting extends Setting {
         if (element != null && element.isJsonPrimitive()) {
             try {
                 this.imString.set(element.getAsString());
-            } catch (RuntimeException var3) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

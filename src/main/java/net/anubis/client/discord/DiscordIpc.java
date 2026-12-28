@@ -65,9 +65,9 @@ public final class DiscordIpc implements Closeable {
             try {
                 ipc.handshake(applicationId);
                 return ipc;
-            } catch (RuntimeException | IOException var4) {
+            } catch (RuntimeException | IOException e) {
                 ipc.close();
-                throw var4;
+                throw e;
             }
         }
     }
@@ -105,7 +105,7 @@ public final class DiscordIpc implements Closeable {
     public void close() {
         try {
             this.pipe.close();
-        } catch (IOException var2) {
+        } catch (IOException ignored) {
         }
     }
 
@@ -199,7 +199,7 @@ public final class DiscordIpc implements Closeable {
         for (int slot = 0; slot < 10; slot++) {
             try {
                 return new DiscordIpc.WindowsPipe(new RandomAccessFile("\\\\.\\pipe\\discord-ipc-" + slot, "rw"));
-            } catch (FileNotFoundException var2) {
+            } catch (FileNotFoundException ignored) {
             }
         }
 
@@ -218,11 +218,11 @@ public final class DiscordIpc implements Closeable {
                             channel.connect(UnixDomainSocketAddress.of(socket));
                             channel.configureBlocking(false);
                             return new DiscordIpc.UnixPipe(channel);
-                        } catch (IOException var6) {
+                        } catch (IOException e) {
                             channel.close();
-                            throw var6;
+                            throw e;
                         }
-                    } catch (IOException var7) {
+                    } catch (IOException ignored) {
                     }
                 }
             }
@@ -239,7 +239,7 @@ public final class DiscordIpc implements Closeable {
             if (value != null && !value.isBlank()) {
                 try {
                     roots.add(Path.of(value));
-                } catch (InvalidPathException var7) {
+                } catch (InvalidPathException ignored) {
                 }
             }
         }
@@ -264,7 +264,7 @@ public final class DiscordIpc implements Closeable {
                         folders.add(child);
                     }
                 }
-            } catch (SecurityException | IOException var8) {
+            } catch (SecurityException | IOException ignored) {
             }
         }
     }
@@ -277,7 +277,7 @@ public final class DiscordIpc implements Closeable {
                 if (parsed.isJsonObject()) {
                     return parsed.getAsJsonObject();
                 }
-            } catch (JsonParseException var2) {
+            } catch (JsonParseException ignored) {
             }
 
             throw new IOException("Discord sent a frame that is not a JSON object");
@@ -286,9 +286,9 @@ public final class DiscordIpc implements Closeable {
 
     @Environment(EnvType.CLIENT)
     private interface Pipe extends Closeable {
-        int readWaiting(ByteBuffer var1) throws IOException;
+        int readWaiting(ByteBuffer buffer2) throws IOException;
 
-        void write(ByteBuffer var1, long var2) throws IOException;
+        void write(ByteBuffer buffer2, long l) throws IOException;
     }
 
     @Environment(EnvType.CLIENT)

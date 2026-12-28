@@ -1,33 +1,33 @@
 package net.anubis.client.module.impl.render;
 
-import com.example.client.mixin.AccessorHandItemLayer;
-import com.example.client.mixin.AccessorHandItemRenderState;
-import com.example.client.mixin.AccessorSkinChangeEntityRenderDispatcher;
+import net.anubis.client.mixin.AccessorHandItemLayer;
+import net.anubis.client.mixin.AccessorHandItemRenderState;
+import net.anubis.client.mixin.AccessorSkinChangeEntityRenderDispatcher;
 import java.util.function.Consumer;
 import net.anubis.client.module.ModuleRegistry;
 import net.anubis.client.module.impl.misc.SkinChangeModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1007;
-import net.minecraft.class_10444;
-import net.minecraft.class_11659;
-import net.minecraft.class_1309;
-import net.minecraft.class_1664;
-import net.minecraft.class_1747;
-import net.minecraft.class_1799;
-import net.minecraft.class_1802;
-import net.minecraft.class_2960;
-import net.minecraft.class_310;
-import net.minecraft.class_4587;
-import net.minecraft.class_742;
-import net.minecraft.class_746;
-import net.minecraft.class_7833;
-import net.minecraft.class_7920;
-import net.minecraft.class_804;
-import net.minecraft.class_811;
-import net.minecraft.class_8685;
-import net.minecraft.class_898;
-import net.minecraft.class_4587.class_4665;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.model.json.Transformation;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.util.math.MatrixStack.Entry;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerModelPart;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -45,25 +45,25 @@ final class FirstPersonArm {
     private static final float HANDLE_INSET = 0.1875F;
     private static final float BLOCK_BELOW = 0.17F;
     private static final Vector3f BLOCK_SHIFT = new Vector3f(0.09F, 0.0F, 0.06F);
-    private static final class_10444 MODEL = new class_10444();
+    private static final ItemRenderState MODEL = new ItemRenderState();
 
     private FirstPersonArm() {
     }
 
     static FirstPersonArm.Arm arm() {
-        class_310 mc = class_310.method_1551();
-        class_746 player = mc.field_1724;
-        if (player != null && !player.method_5767()) {
-            class_898 dispatcher = mc.method_1561();
-            class_1007<class_742> renderer = dispatcher.method_74405(player);
-            class_8685 skin = player.method_52814();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc.player;
+        if (player != null && !player.isInvisible()) {
+            EntityRenderManager dispatcher = mc.getEntityRenderDispatcher();
+            PlayerEntityRenderer<AbstractClientPlayerEntity> renderer = dispatcher.getPlayerRenderer(player);
+            SkinTextures skin = player.getSkin();
             SkinChangeModule change = ModuleRegistry.get(SkinChangeModule.class);
             if (change != null && change.isEnabled()) {
-                class_8685 swapped = change.skinFor(player.method_5628(), skin);
+                SkinTextures swapped = change.skinFor(player.getId(), skin);
                 if (swapped != skin) {
-                    class_1007<class_742> byModel = ((AccessorSkinChangeEntityRenderDispatcher)dispatcher)
+                    PlayerEntityRenderer<AbstractClientPlayerEntity> byModel = ((AccessorSkinChangeEntityRenderDispatcher)dispatcher)
                         .anubis$skinChangePlayerRenderers()
-                        .get(swapped.comp_1629());
+                        .get(swapped.model());
                     if (byModel != null) {
                         renderer = byModel;
                     }
@@ -74,10 +74,10 @@ final class FirstPersonArm {
 
             return new FirstPersonArm.Arm(
                 renderer,
-                skin.comp_1626().comp_3627(),
-                player.method_74091(class_1664.field_7570),
-                player.method_74091(class_1664.field_7568),
-                skin.comp_1629() == class_7920.field_41122
+                skin.body().texturePath(),
+                player.isModelPartVisible(PlayerModelPart.RIGHT_SLEEVE),
+                player.isModelPartVisible(PlayerModelPart.LEFT_SLEEVE),
+                skin.model() == PlayerSkinType.SLIM
             );
         } else {
             return null;
@@ -85,12 +85,12 @@ final class FirstPersonArm {
     }
 
     static void hold(
-        class_4587 pose,
+        MatrixStack pose,
         FirstPersonArm.Arm arm,
-        class_1799 stack,
-        class_811 context,
-        class_1309 holder,
-        class_11659 collector,
+        ItemStack stack,
+        ItemDisplayContext context,
+        LivingEntity holder,
+        OrderedRenderCommandQueue collector,
         int light,
         float dx,
         float dy,
@@ -100,54 +100,54 @@ final class FirstPersonArm {
         if (grip != null) {
             Vector3f elbow = new Vector3f(grip).fma(0.6F, FOREARM);
             grip.add(dx, dy, dz);
-            boolean left = context.method_67675();
-            pose.method_22903();
+            boolean left = context.isLeftHand();
+            pose.push();
             if (left) {
-                pose.method_22905(-1.0F, 1.0F, 1.0F);
+                pose.scale(-1.0F, 1.0F, 1.0F);
             }
 
             place(pose, grip, elbow, arm.slim(), posed -> arm.draw(posed, left, collector, light));
-            pose.method_22909();
+            pose.pop();
         }
     }
 
-    static Vector3f grip(class_1799 stack, class_811 context, class_1309 holder) {
-        if (!stack.method_7960()
-            && !stack.method_31574(class_1802.field_8102)
-            && !stack.method_31574(class_1802.field_8399)
-            && !stack.method_31574(class_1802.field_8255)
-            && !stack.method_31574(class_1802.field_8547)
-            && !stack.method_31574(class_1802.field_27070)) {
-            class_310.method_1551().method_65386().method_65598(MODEL, stack, context, holder.method_73183(), holder, holder.method_5628() + context.ordinal());
+    static Vector3f grip(ItemStack stack, ItemDisplayContext context, LivingEntity holder) {
+        if (!stack.isEmpty()
+            && !stack.isOf(Items.BOW)
+            && !stack.isOf(Items.CROSSBOW)
+            && !stack.isOf(Items.SHIELD)
+            && !stack.isOf(Items.TRIDENT)
+            && !stack.isOf(Items.SPYGLASS)) {
+            MinecraftClient.getInstance().getItemModelManager().clearAndUpdate(MODEL, stack, context, holder.getEntityWorld(), holder, holder.getId() + context.ordinal());
             AccessorHandItemRenderState state = (AccessorHandItemRenderState)MODEL;
             if (state.anubis$handLayerCount() <= 0) {
                 return null;
             } else {
                 AccessorHandItemLayer layer = (AccessorHandItemLayer)state.anubis$handLayers()[0];
-                class_804 transform = layer.anubis$handTransform();
-                class_4665 display = new class_4665();
+                Transformation transform = layer.anubis$handTransform();
+                Entry display = new Entry();
                 if (transform != null) {
-                    transform.method_23075(context.method_67675(), display);
+                    transform.apply(context.isLeftHand(), display);
                 }
 
-                Matrix4f m = display.method_23761();
-                if (!MODEL.method_65608()) {
+                Matrix4f m = display.getPositionMatrix();
+                if (!MODEL.isSideLit()) {
                     float[] handle = handle(layer.anubis$handExtents() != null ? layer.anubis$handExtents().get() : null);
                     Vector3f grip = m.transformPosition(handle[0] - 0.5F, handle[1] - 0.5F, 0.0F, new Vector3f());
-                    if (context.method_67675()) {
+                    if (context.isLeftHand()) {
                         grip.x = -grip.x;
                     }
 
                     return grip;
-                } else if (!(stack.method_7909() instanceof class_1747)) {
+                } else if (!(stack.getItem() instanceof BlockItem)) {
                     return null;
                 } else {
                     Vector3f center = m.transformPosition(0.0F, 0.0F, 0.0F, new Vector3f());
-                    if (context.method_67675()) {
+                    if (context.isLeftHand()) {
                         center.x = -center.x;
                     }
 
-                    return blockGrip(center, transform != null ? transform.comp_3749().y() : 1.0F);
+                    return blockGrip(center, transform != null ? transform.scale().y() : 1.0F);
                 }
             }
         } else {
@@ -192,53 +192,53 @@ final class FirstPersonArm {
         return (p.x() < 1.0E-4F || p.x() > 0.9999F) && (p.y() < 1.0E-4F || p.y() > 0.9999F);
     }
 
-    static void place(class_4587 pose, Vector3f hand, Vector3f elbow, boolean slim, Consumer<class_4587> draw) {
+    static void place(MatrixStack pose, Vector3f hand, Vector3f elbow, boolean slim, Consumer<MatrixStack> draw) {
         Vector3f along = new Vector3f(hand).sub(elbow).normalize();
         Vector3f front = new Vector3f(ARM_UP).fma(-ARM_UP.dot(along), along).normalize();
         Vector3f side = new Vector3f(along).cross(front);
-        pose.method_22903();
-        pose.method_46416(hand.x, hand.y, hand.z);
-        pose.method_22907(new Quaternionf().setFromNormalized(new Matrix3f(side, along, front)));
+        pose.push();
+        pose.translate(hand.x, hand.y, hand.z);
+        pose.multiply(new Quaternionf().setFromNormalized(new Matrix3f(side, along, front)));
         drawPart(pose, slim, draw);
-        pose.method_46416(0.0F, -0.625F, 0.0F);
-        pose.method_22905(-1.0F, -3.0F, 1.0F);
-        pose.method_46416(0.0F, 0.625F, 0.0F);
+        pose.translate(0.0F, -0.625F, 0.0F);
+        pose.scale(-1.0F, -3.0F, 1.0F);
+        pose.translate(0.0F, 0.625F, 0.0F);
         drawPart(pose, slim, draw);
-        pose.method_22909();
+        pose.pop();
     }
 
-    private static void drawPart(class_4587 pose, boolean slim, Consumer<class_4587> draw) {
-        pose.method_22903();
-        pose.method_46416(slim ? 0.03125F : 0.0625F, -0.5F, 0.0F);
-        pose.method_22907(class_7833.field_40718.rotation(-0.1F));
-        pose.method_46416(0.3125F, -0.125F, 0.0F);
+    private static void drawPart(MatrixStack pose, boolean slim, Consumer<MatrixStack> draw) {
+        pose.push();
+        pose.translate(slim ? 0.03125F : 0.0625F, -0.5F, 0.0F);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotation(-0.1F));
+        pose.translate(0.3125F, -0.125F, 0.0F);
         draw.accept(pose);
-        pose.method_22909();
+        pose.pop();
     }
 
-    static void shoulder(class_4587 pose, boolean right, boolean slim) {
+    static void shoulder(MatrixStack pose, boolean right, boolean slim) {
         float pivotX = right ? -0.3125F : 0.3125F;
         float pivotY = 0.125F;
         float tilt = right ? 0.1F : -0.1F;
         float middle = (right ? -1.0F : 1.0F) * (slim ? 0.5F : 1.0F) / 16.0F;
         float top = -0.125F;
-        pose.method_46416(pivotX, pivotY, 0.0F);
-        pose.method_22907(class_7833.field_40718.rotation(tilt));
-        pose.method_46416(middle, top, 0.0F);
-        pose.method_22905(-1.0F, -3.0F, 1.0F);
-        pose.method_46416(-middle, -top, 0.0F);
-        pose.method_22907(class_7833.field_40718.rotation(-tilt));
-        pose.method_46416(-pivotX, -pivotY, 0.0F);
+        pose.translate(pivotX, pivotY, 0.0F);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotation(tilt));
+        pose.translate(middle, top, 0.0F);
+        pose.scale(-1.0F, -3.0F, 1.0F);
+        pose.translate(-middle, -top, 0.0F);
+        pose.multiply(RotationAxis.POSITIVE_Z.rotation(-tilt));
+        pose.translate(-pivotX, -pivotY, 0.0F);
     }
 
     @Environment(EnvType.CLIENT)
-    record Arm(class_1007<class_742> renderer, class_2960 texture, boolean rightSleeve, boolean leftSleeve, boolean slim) {
-        void draw(class_4587 pose, boolean left, class_11659 collector, int light) {
+    record Arm(PlayerEntityRenderer<AbstractClientPlayerEntity> renderer, Identifier texture, boolean rightSleeve, boolean leftSleeve, boolean slim) {
+        void draw(MatrixStack pose, boolean left, OrderedRenderCommandQueue collector, int light) {
             if (left) {
-                pose.method_22905(-1.0F, 1.0F, 1.0F);
-                this.renderer.method_4221(pose, collector, light, this.texture, this.leftSleeve);
+                pose.scale(-1.0F, 1.0F, 1.0F);
+                this.renderer.renderLeftArm(pose, collector, light, this.texture, this.leftSleeve);
             } else {
-                this.renderer.method_4220(pose, collector, light, this.texture, this.rightSleeve);
+                this.renderer.renderRightArm(pose, collector, light, this.texture, this.rightSleeve);
             }
         }
     }

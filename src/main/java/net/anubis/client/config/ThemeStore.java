@@ -22,7 +22,7 @@ import net.anubis.client.module.setting.Setting;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.class_310;
+import net.minecraft.client.MinecraftClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,9 +87,9 @@ public final class ThemeStore {
         this.settings = List.copyOf(all);
         this.defaults = snapshot(this.settings, true);
         this.customMainMenu.onChange(() -> {
-            class_310 mc = class_310.method_1551();
-            if (mc != null && mc.method_22683() != null) {
-                mc.method_24288();
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null && mc.getWindow() != null) {
+                mc.updateWindowTitle();
             }
         });
     }
@@ -145,7 +145,7 @@ public final class ThemeStore {
                 } else {
                     return false;
                 }
-            } catch (RuntimeException var4) {
+            } catch (RuntimeException ignored) {
                 return false;
             }
         } else {
@@ -207,8 +207,8 @@ public final class ThemeStore {
                         this.readOnly = true;
                         LOGGER.warn("[Anubis] Theme version {} is newer than supported {}; skipping load", version, 3);
                     }
-                } catch (RuntimeException | IOException var7) {
-                    LOGGER.warn("[Anubis] Failed to load theme; preserving the file", var7);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to load theme; preserving the file", e);
                     this.readOnly = true;
                 }
             }
@@ -248,11 +248,11 @@ public final class ThemeStore {
 
                 try {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (IOException var8) {
+                } catch (IOException ignored) {
                     Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
                 }
-            } catch (IOException var10) {
-                LOGGER.warn("[Anubis] Failed to save theme", var10);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to save theme", e);
             }
         }
     }

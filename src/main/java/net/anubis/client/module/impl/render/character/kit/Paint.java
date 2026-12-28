@@ -7,7 +7,7 @@ import net.fabricmc.api.Environment;
 public abstract class Paint {
     static final Paint DEFAULT = of(-4934476);
 
-    public abstract void apply(float var1, float var2, float var3, Sample var4);
+    public abstract void apply(float f2, float f3, float f4, Sample sample);
 
     public static Paint of(int argb) {
         return new Paint.Solid(argb);
@@ -148,7 +148,7 @@ public abstract class Paint {
 
     @Environment(EnvType.CLIENT)
     public interface Field {
-        int argb(float var1, float var2, float var3);
+        int argb(float f2, float f3, float f4);
     }
 
     @Environment(EnvType.CLIENT)

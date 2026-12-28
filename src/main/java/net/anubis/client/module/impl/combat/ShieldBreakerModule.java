@@ -13,17 +13,17 @@ import net.anubis.client.module.setting.ModeSetting;
 import net.anubis.client.util.pvp.ServerRotation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_10707;
-import net.minecraft.class_1297;
-import net.minecraft.class_1657;
-import net.minecraft.class_1661;
-import net.minecraft.class_1799;
-import net.minecraft.class_310;
-import net.minecraft.class_3532;
-import net.minecraft.class_3966;
-import net.minecraft.class_640;
-import net.minecraft.class_746;
-import net.minecraft.class_9334;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BlocksAttacksComponent;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.MathHelper;
 
 @Environment(EnvType.CLIENT)
 public final class ShieldBreakerModule extends ClientModule {
@@ -49,11 +49,11 @@ public final class ShieldBreakerModule extends ClientModule {
 
     @Override
     protected void onDisable() {
-        this.slots.drop(class_310.method_1551(), this.switchBack.get());
+        this.slots.drop(MinecraftClient.getInstance(), this.switchBack.get());
     }
 
-    public void beforeAttack(class_746 player, class_1297 target) {
-        if (target instanceof class_1657 other && !MeleeAttacks.disablesShields(player.method_6047())) {
+    public void beforeAttack(ClientPlayerEntity player, Entity target) {
+        if (target instanceof PlayerEntity other && !MeleeAttacks.disablesShields(player.getMainHandStack())) {
             if (!MeleeAttacks.shieldBroken(other) && blocksSoon(player, other)) {
                 int slot = bestAxe(player);
                 if (slot >= 0 && this.slots.take(player, slot)) {
@@ -68,25 +68,25 @@ public final class ShieldBreakerModule extends ClientModule {
     )
     public void onTick(TickEvent event) {
         this.ticks++;
-        this.slots.tick(class_310.method_1551(), this.switchBack.get());
+        this.slots.tick(MinecraftClient.getInstance(), this.switchBack.get());
     }
 
     @EventHandler
     public void onAutoTick(TickEvent event) {
         if (this.mode.is("Auto")) {
-            this.tryHit(class_310.method_1551());
+            this.tryHit(MinecraftClient.getInstance());
         }
     }
 
-    private void tryHit(class_310 mc) {
+    private void tryHit(MinecraftClient mc) {
         if (this.ticks >= this.rearmTick && MeleeAttacks.canAct(mc)) {
             if (!CombatMacroLock.heldByOther(this) && !AutoInvTotemModule.wantsHotbar()) {
-                class_746 player = mc.field_1724;
+                ClientPlayerEntity player = mc.player;
                 if (!MeleeAttacks.actedThisTick(player) && !ServerRotation.pending() && !MeleeAttacks.clickPending(mc)) {
-                    class_3966 hit = MeleeAttacks.crosshairHit(mc);
-                    if (hit != null && hit.method_17782() instanceof class_1657 target && MeleeAttacks.isEnemy(player, target)) {
+                    EntityHitResult hit = MeleeAttacks.crosshairHit(mc);
+                    if (hit != null && hit.getEntity() instanceof PlayerEntity target && MeleeAttacks.isEnemy(player, target)) {
                         if (!MeleeAttacks.shieldBroken(target) && blocksSoon(player, target)) {
-                            if (MeleeAttacks.disablesShields(player.method_6047()) || bestAxe(player) >= 0) {
+                            if (MeleeAttacks.disablesShields(player.getMainHandStack()) || bestAxe(player) >= 0) {
                                 if (MeleeAttacks.attack(mc, hit)) {
                                     this.rearmTick = this.ticks + 10;
                                     MeleeAttacks.claimTick(mc);
@@ -99,31 +99,31 @@ public final class ShieldBreakerModule extends ClientModule {
         }
     }
 
-    private static boolean blocksSoon(class_746 player, class_1657 target) {
-        if (!target.method_6115()) {
+    private static boolean blocksSoon(ClientPlayerEntity player, PlayerEntity target) {
+        if (!target.isUsingItem()) {
             return false;
         } else {
-            class_1799 shield = target.method_6030();
-            class_10707 blocks = (class_10707)shield.method_58694(class_9334.field_56396);
-            return blocks != null && target.method_6048() + leadTicks(player) >= blocks.method_67197()
+            ItemStack shield = target.getActiveItem();
+            BlocksAttacksComponent blocks = (BlocksAttacksComponent)shield.get(DataComponentTypes.BLOCKS_ATTACKS);
+            return blocks != null && target.getItemUseTime() + leadTicks(player) >= blocks.getBlockDelayTicks()
                 ? MeleeAttacks.shieldBlocks(target, player, shield)
                 : false;
         }
     }
 
-    private static int leadTicks(class_746 player) {
-        class_640 info = player.field_3944.method_2871(player.method_5667());
-        return info == null ? 0 : class_3532.method_15340(Math.round(info.method_2959() / 50.0F), 0, 4);
+    private static int leadTicks(ClientPlayerEntity player) {
+        PlayerListEntry info = player.networkHandler.getPlayerListEntry(player.getUuid());
+        return info == null ? 0 : MathHelper.clamp(Math.round(info.getLatency() / 50.0F), 0, 4);
     }
 
-    static int bestAxe(class_746 player) {
-        class_1661 inventory = player.method_31548();
+    static int bestAxe(ClientPlayerEntity player) {
+        PlayerInventory inventory = player.getInventory();
         int best = -1;
         double bestDamage = Double.NEGATIVE_INFINITY;
 
-        for (int slot = 0; slot < class_1661.method_7368(); slot++) {
-            class_1799 stack = inventory.method_5438(slot);
-            if (MeleeAttacks.disablesShields(stack) && !stack.method_63692()) {
+        for (int slot = 0; slot < PlayerInventory.getHotbarSize(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (MeleeAttacks.disablesShields(stack) && !stack.willBreakNextUse()) {
                 double damage = MeleeAttacks.attackDamage(stack);
                 if (damage > bestDamage) {
                     best = slot;

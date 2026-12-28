@@ -1,6 +1,6 @@
 package net.anubis.client.account;
 
-import com.example.client.mixin.AccessorAccountsMinecraft;
+import net.anubis.client.mixin.AccessorAccountsMinecraft;
 import com.mojang.authlib.exceptions.AuthenticationException;
 import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.minecraft.UserApiService.UserProperties;
@@ -10,12 +10,12 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_320;
-import net.minecraft.class_5520;
-import net.minecraft.class_7569;
-import net.minecraft.class_7574;
-import net.minecraft.class_7853;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.SocialInteractionsManager;
+import net.minecraft.client.session.ProfileKeys;
+import net.minecraft.client.session.Session;
+import net.minecraft.client.session.report.AbuseReportContext;
+import net.minecraft.client.session.report.ReporterEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,46 +28,46 @@ public final class GameSession {
     }
 
     GameSession.Prepared prepare(AccountType type, Credentials credentials) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         boolean offline = type == AccountType.CRACKED;
-        class_320 user = new class_320(credentials.name(), credentials.uuid(), credentials.accessToken(), Optional.empty(), Optional.empty());
+        Session user = new Session(credentials.name(), credentials.uuid(), credentials.accessToken(), Optional.empty(), Optional.empty());
         UserApiService api = offline ? UserApiService.OFFLINE : this.mojangAuth(mc).createUserApiService(credentials.accessToken());
 
         UserProperties properties;
         try {
             properties = api.fetchProperties();
-        } catch (AuthenticationException var9) {
-            LOGGER.warn("[Anubis] Couldn't fetch user properties for {}", credentials.name(), var9);
+        } catch (AuthenticationException e) {
+            LOGGER.warn("[Anubis] Couldn't fetch user properties for {}", credentials.name(), e);
             properties = UserApiService.OFFLINE_PROPERTIES;
         }
 
-        ProfileResult profile = offline ? null : mc.method_73361().comp_837().fetchProfile(credentials.uuid(), true);
+        ProfileResult profile = offline ? null : mc.getApiServices().sessionService().fetchProfile(credentials.uuid(), true);
         return new GameSession.Prepared(user, api, properties, profile, offline);
     }
 
     void apply(GameSession.Prepared prepared) {
-        class_310 mc = class_310.method_1551();
+        MinecraftClient mc = MinecraftClient.getInstance();
         AccessorAccountsMinecraft game = (AccessorAccountsMinecraft)mc;
         game.anubis$setUser(prepared.user());
         game.anubis$setUserApiService(prepared.api());
         game.anubis$setUserPropertiesFuture(CompletableFuture.completedFuture(prepared.properties()));
         game.anubis$setProfileFuture(CompletableFuture.completedFuture(prepared.profile()));
-        game.anubis$setPlayerSocialManager(new class_5520(mc, prepared.api()));
+        game.anubis$setPlayerSocialManager(new SocialInteractionsManager(mc, prepared.api()));
         game.anubis$setProfileKeyPairManager(
-            prepared.offline() ? class_7853.field_40800 : class_7853.method_46532(prepared.api(), prepared.user(), mc.field_1697.toPath())
+            prepared.offline() ? ProfileKeys.MISSING : ProfileKeys.create(prepared.api(), prepared.user(), mc.runDirectory.toPath())
         );
-        game.anubis$setReportingContext(class_7574.method_44599(class_7569.method_44586(), prepared.api()));
+        game.anubis$setReportingContext(AbuseReportContext.create(ReporterEnvironment.ofIntegratedServer(), prepared.api()));
     }
 
-    private YggdrasilAuthenticationService mojangAuth(class_310 mc) {
+    private YggdrasilAuthenticationService mojangAuth(MinecraftClient mc) {
         if (this.mojangAuth == null) {
-            this.mojangAuth = new YggdrasilAuthenticationService(mc.method_1487());
+            this.mojangAuth = new YggdrasilAuthenticationService(mc.getNetworkProxy());
         }
 
         return this.mojangAuth;
     }
 
     @Environment(EnvType.CLIENT)
-    record Prepared(class_320 user, UserApiService api, UserProperties properties, ProfileResult profile, boolean offline) {
+    record Prepared(Session user, UserApiService api, UserProperties properties, ProfileResult profile, boolean offline) {
     }
 }

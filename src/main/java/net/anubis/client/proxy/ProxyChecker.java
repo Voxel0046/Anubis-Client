@@ -81,7 +81,7 @@ public final class ProxyChecker {
             final ProxyHandler handler;
             try {
                 handler = ProxyRouting.handler(proxy);
-            } catch (RuntimeException var7) {
+            } catch (RuntimeException ignored) {
                 this.finish(proxy, -1, done);
                 return;
             }

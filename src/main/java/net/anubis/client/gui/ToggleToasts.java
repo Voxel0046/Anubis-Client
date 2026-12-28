@@ -17,11 +17,11 @@ import net.anubis.client.module.ModuleRegistry;
 import net.anubis.client.module.impl.client.HudModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_310;
-import net.minecraft.class_3928;
-import net.minecraft.class_408;
-import net.minecraft.class_424;
-import net.minecraft.class_435;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.MessageScreen;
+import net.minecraft.client.gui.screen.ProgressScreen;
+import net.minecraft.client.gui.screen.world.LevelLoadingScreen;
 
 @Environment(EnvType.CLIENT)
 public final class ToggleToasts {
@@ -63,8 +63,8 @@ public final class ToggleToasts {
 
     public static void show(ClientModule module, boolean enabled) {
         if (module.toggleMessageOn()) {
-            class_310 mc = class_310.method_1551();
-            if (mc.field_1724 != null && mc.field_1687 != null) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.player != null && mc.world != null) {
                 PENDING.add(new ToggleToasts.Toggle(module, enabled));
             }
         }
@@ -75,8 +75,8 @@ public final class ToggleToasts {
     }
 
     public static void render() {
-        class_310 mc = class_310.method_1551();
-        if (mc.field_1687 == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) {
             PENDING.clear();
             TOASTS.clear();
             lift = Float.NaN;
@@ -146,14 +146,14 @@ public final class ToggleToasts {
         }
     }
 
-    private static float liftTarget(class_310 mc, float s) {
-        return mc.field_1755 instanceof class_408 ? 14.0F * mc.method_22683().method_4495() + 6.0F * s : 10.0F * s;
+    private static float liftTarget(MinecraftClient mc, float s) {
+        return mc.currentScreen instanceof ChatScreen ? 14.0F * mc.getWindow().getScaleFactor() + 6.0F * s : 10.0F * s;
     }
 
-    private static boolean hidden(class_310 mc) {
-        return mc.field_1690.field_1842 && mc.field_1755 == null
+    private static boolean hidden(MinecraftClient mc) {
+        return mc.options.hudHidden && mc.currentScreen == null
             ? true
-            : mc.method_18506() != null || mc.field_1755 instanceof class_3928 || mc.field_1755 instanceof class_424 || mc.field_1755 instanceof class_435;
+            : mc.getOverlay() != null || mc.currentScreen instanceof LevelLoadingScreen || mc.currentScreen instanceof MessageScreen || mc.currentScreen instanceof ProgressScreen;
     }
 
     private static void draw(float s) {

@@ -7,11 +7,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_2596;
-import net.minecraft.class_2639;
-import net.minecraft.class_2805;
-import net.minecraft.class_310;
-import net.minecraft.class_634;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
+import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
 
 @Environment(EnvType.CLIENT)
 final class CompletionRequests {
@@ -35,7 +35,7 @@ final class CompletionRequests {
     }
 
     int fire(String partial, CompletionRequests.Form using) {
-        class_634 connection = class_310.method_1551().method_1562();
+        ClientPlayNetworkHandler connection = MinecraftClient.getInstance().getNetworkHandler();
         if (connection == null) {
             return -1;
         } else {
@@ -48,15 +48,15 @@ final class CompletionRequests {
 
             try {
                 if (using != CompletionRequests.Form.BARE) {
-                    connection.method_52787(new class_2805(id, "/" + partial));
+                    connection.sendPacket(new RequestCommandCompletionsC2SPacket(id, "/" + partial));
                 }
 
                 if (using != CompletionRequests.Form.SLASH) {
-                    connection.method_52787(new class_2805(id, partial));
+                    connection.sendPacket(new RequestCommandCompletionsC2SPacket(id, partial));
                 }
 
                 return id;
-            } catch (RuntimeException var6) {
+            } catch (RuntimeException ignored) {
                 this.requests.remove(id);
                 return -1;
             }
@@ -84,16 +84,16 @@ final class CompletionRequests {
         this.form = CompletionRequests.Form.BOTH;
     }
 
-    boolean ingest(class_2596<?> packet) {
-        if (packet instanceof class_2639 suggestions) {
-            CompletionRequests.Request request = this.requests.get(suggestions.comp_2262());
+    boolean ingest(Packet<?> packet) {
+        if (packet instanceof CommandSuggestionsS2CPacket suggestions) {
+            CompletionRequests.Request request = this.requests.get(suggestions.id());
             if (request == null) {
                 return false;
             } else {
                 if (request.names == null) {
                     List<String> names = new ArrayList<>();
 
-                    for (Suggestion suggestion : suggestions.method_11397().getList()) {
+                    for (Suggestion suggestion : suggestions.getSuggestions().getList()) {
                         String text = suggestion.getText();
                         if (text != null && !text.isBlank()) {
                             names.add(text.trim());

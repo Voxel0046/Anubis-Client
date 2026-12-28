@@ -5,23 +5,23 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.class_1297;
-import net.minecraft.class_1301;
-import net.minecraft.class_1676;
-import net.minecraft.class_1776;
-import net.minecraft.class_1802;
-import net.minecraft.class_1937;
-import net.minecraft.class_2338;
-import net.minecraft.class_238;
-import net.minecraft.class_239;
-import net.minecraft.class_243;
-import net.minecraft.class_3486;
-import net.minecraft.class_3959;
-import net.minecraft.class_3965;
-import net.minecraft.class_746;
-import net.minecraft.class_239.class_240;
-import net.minecraft.class_3959.class_242;
-import net.minecraft.class_3959.class_3960;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.item.EnderPearlItem;
+import net.minecraft.item.Items;
+import net.minecraft.predicate.entity.EntityPredicates;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RaycastContext.FluidHandling;
+import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.world.World;
 
 @Environment(EnvType.CLIENT)
 public final class PearlTrajectorySimulator {
@@ -35,45 +35,45 @@ public final class PearlTrajectorySimulator {
     private PearlTrajectorySimulator() {
     }
 
-    public static PearlTrajectorySimulator.SimulationResult simulate(class_1937 level, class_746 player, float partialTick) {
-        class_243 eye = player.method_5836(partialTick);
-        class_243 pos = new class_243(eye.field_1352, eye.field_1351 - 0.1, eye.field_1350);
-        class_243 velocity = player.method_5828(partialTick).method_1021(class_1776.field_55033);
-        class_243 motion = player.method_60478();
-        velocity = velocity.method_1031(motion.field_1352, player.method_24828() ? 0.0 : motion.field_1351, motion.field_1350);
+    public static PearlTrajectorySimulator.SimulationResult simulate(World level, ClientPlayerEntity player, float partialTick) {
+        Vec3d eye = player.getCameraPosVec(partialTick);
+        Vec3d pos = new Vec3d(eye.x, eye.y - 0.1, eye.z);
+        Vec3d velocity = player.getRotationVec(partialTick).multiply(EnderPearlItem.POWER);
+        Vec3d motion = player.getMovement();
+        velocity = velocity.add(motion.x, player.isOnGround() ? 0.0 : motion.y, motion.z);
         return simulate(level, pos, velocity, player, null);
     }
 
-    public static PearlTrajectorySimulator.SimulationResult simulate(class_1937 level, class_1676 pearl) {
-        return simulate(level, pearl.method_73189(), pearl.method_18798(), pearl, pearl.method_24921());
+    public static PearlTrajectorySimulator.SimulationResult simulate(World level, ProjectileEntity pearl) {
+        return simulate(level, pearl.getEntityPos(), pearl.getVelocity(), pearl, pearl.getOwner());
     }
 
     public static PearlTrajectorySimulator.SimulationResult simulate(
-        class_1937 level, class_243 start, class_243 velocity, class_1297 ignore, class_1297 alsoIgnore
+        World level, Vec3d start, Vec3d velocity, Entity ignore, Entity alsoIgnore
     ) {
-        List<class_243> points = new ArrayList<>(64);
+        List<Vec3d> points = new ArrayList<>(64);
         points.add(start);
-        class_243 pos = start;
-        class_3965 blockHit = null;
-        class_1297 entityHit = null;
+        Vec3d pos = start;
+        BlockHitResult blockHit = null;
+        Entity entityHit = null;
         int ticks = 0;
 
         while (ticks < 300) {
             ticks++;
-            class_243 var15 = velocity.method_1031(0.0, -0.03, 0.0);
-            velocity = var15.method_1021(isInWater(level, pos) ? 0.8F : 0.99F);
-            class_243 next = pos.method_1019(velocity);
-            class_239 blockResult = level.method_17742(new class_3959(pos, next, class_3960.field_17558, class_242.field_1348, ignore));
-            class_243 end = blockResult.method_17783() != class_240.field_1333 ? blockResult.method_17784() : next;
-            class_1297 entity = firstEntityOnSegment(level, pos, end, ignore, alsoIgnore);
+            Vec3d vec3d = velocity.add(0.0, -0.03, 0.0);
+            velocity = vec3d.multiply(isInWater(level, pos) ? 0.8F : 0.99F);
+            Vec3d next = pos.add(velocity);
+            HitResult blockResult = level.raycast(new RaycastContext(pos, next, ShapeType.COLLIDER, FluidHandling.NONE, ignore));
+            Vec3d end = blockResult.getType() != Type.MISS ? blockResult.getPos() : next;
+            Entity entity = firstEntityOnSegment(level, pos, end, ignore, alsoIgnore);
             if (entity != null) {
-                class_243 at = entity.method_5829().method_1014(0.3).method_992(pos, end).orElse(end);
+                Vec3d at = entity.getBoundingBox().expand(0.3).raycast(pos, end).orElse(end);
                 points.add(at);
                 entityHit = entity;
                 break;
             }
 
-            if (blockResult instanceof class_3965 hit && hit.method_17783() != class_240.field_1333) {
+            if (blockResult instanceof BlockHitResult hit && hit.getType() != Type.MISS) {
                 points.add(end);
                 blockHit = hit;
                 break;
@@ -81,7 +81,7 @@ public final class PearlTrajectorySimulator {
 
             pos = next;
             points.add(next);
-            if (next.field_1351 < level.method_31607() - 64) {
+            if (next.y < level.getBottomY() - 64) {
                 break;
             }
         }
@@ -89,16 +89,16 @@ public final class PearlTrajectorySimulator {
         return new PearlTrajectorySimulator.SimulationResult(List.copyOf(points), points.getLast(), blockHit, entityHit, ticks);
     }
 
-    private static class_1297 firstEntityOnSegment(class_1937 level, class_243 from, class_243 to, class_1297 ignore, class_1297 alsoIgnore) {
-        class_238 sweep = new class_238(from, to).method_1014(1.0);
-        class_1297 closest = null;
+    private static Entity firstEntityOnSegment(World level, Vec3d from, Vec3d to, Entity ignore, Entity alsoIgnore) {
+        Box sweep = new Box(from, to).expand(1.0);
+        Entity closest = null;
         double closestSq = Double.MAX_VALUE;
 
-        for (class_1297 entity : level.method_8333(ignore, sweep, PearlTrajectorySimulator::canHit)) {
+        for (Entity entity : level.getOtherEntities(ignore, sweep, PearlTrajectorySimulator::canHit)) {
             if (entity != alsoIgnore) {
-                Optional<class_243> hit = entity.method_5829().method_1014(0.3).method_992(from, to);
+                Optional<Vec3d> hit = entity.getBoundingBox().expand(0.3).raycast(from, to);
                 if (!hit.isEmpty()) {
-                    double distanceSq = from.method_1025(hit.get());
+                    double distanceSq = from.squaredDistanceTo(hit.get());
                     if (distanceSq < closestSq) {
                         closestSq = distanceSq;
                         closest = entity;
@@ -110,20 +110,20 @@ public final class PearlTrajectorySimulator {
         return closest;
     }
 
-    private static boolean canHit(class_1297 entity) {
-        return class_1301.field_6155.test(entity) && entity.method_5863() && !(entity instanceof class_746);
+    private static boolean canHit(Entity entity) {
+        return EntityPredicates.EXCEPT_SPECTATOR.test(entity) && entity.canHit() && !(entity instanceof ClientPlayerEntity);
     }
 
-    private static boolean isInWater(class_1937 level, class_243 pos) {
-        return level.method_8316(class_2338.method_49638(pos)).method_15767(class_3486.field_15517);
+    private static boolean isInWater(World level, Vec3d pos) {
+        return level.getFluidState(BlockPos.ofFloored(pos)).isIn(FluidTags.WATER);
     }
 
-    public static boolean isHoldingPearl(class_746 player) {
-        return player.method_6047().method_31574(class_1802.field_8634) || player.method_6079().method_31574(class_1802.field_8634);
+    public static boolean isHoldingPearl(ClientPlayerEntity player) {
+        return player.getMainHandStack().isOf(Items.ENDER_PEARL) || player.getOffHandStack().isOf(Items.ENDER_PEARL);
     }
 
     @Environment(EnvType.CLIENT)
-    public record SimulationResult(List<class_243> points, class_243 landing, class_3965 blockHit, class_1297 entityHit, int ticks) {
+    public record SimulationResult(List<Vec3d> points, Vec3d landing, BlockHitResult blockHit, Entity entityHit, int ticks) {
         public boolean landed() {
             return this.blockHit != null || this.entityHit != null;
         }

@@ -81,7 +81,7 @@ public final class ModeSetting extends Setting {
                 if (idx >= 0) {
                     this.select(idx);
                 }
-            } catch (RuntimeException var3) {
+            } catch (RuntimeException ignored) {
             }
         }
     }

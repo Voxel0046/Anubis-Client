@@ -195,8 +195,8 @@ public final class ConfigProfiles {
 
         try {
             Files.deleteIfExists(this.file(profile.name()));
-        } catch (IOException var4) {
-            LOGGER.warn("[Anubis] Failed to delete profile '{}'", profile.name(), var4);
+        } catch (IOException e) {
+            LOGGER.warn("[Anubis] Failed to delete profile '{}'", profile.name(), e);
             throw new ProfileException("Could not delete " + profile.name());
         }
 
@@ -230,15 +230,15 @@ public final class ConfigProfiles {
 
                         try {
                             Files.move(step, to);
-                        } catch (IOException var11) {
+                        } catch (IOException e) {
                             Files.move(step, from, StandardCopyOption.REPLACE_EXISTING);
-                            throw var11;
+                            throw e;
                         }
                     } else {
                         Files.move(from, to);
                     }
-                } catch (IOException var12) {
-                    LOGGER.warn("[Anubis] Failed to rename profile '{}' to '{}'", new Object[]{profile.name(), wanted, var12});
+                } catch (IOException e) {
+                    LOGGER.warn("[Anubis] Failed to rename profile '{}' to '{}'", new Object[]{profile.name(), wanted, e});
                     throw new ProfileException("Could not rename " + profile.name());
                 }
 
@@ -304,8 +304,8 @@ public final class ConfigProfiles {
 
         try {
             Files.writeString(target, GSON.toJson(shared), StandardCharsets.UTF_8);
-        } catch (RuntimeException | IOException var5) {
-            LOGGER.warn("[Anubis] Failed to export profile '{}' to {}", new Object[]{name, target, var5});
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis] Failed to export profile '{}' to {}", new Object[]{name, target, e});
             throw new ProfileException("Could not write " + target.getFileName());
         }
     }
@@ -326,7 +326,7 @@ public final class ConfigProfiles {
             }
 
             text = Files.readString(source, StandardCharsets.UTF_8);
-        } catch (RuntimeException | IOException var6) {
+        } catch (RuntimeException | IOException ignored) {
             throw new ProfileException("Couldn't read " + source.getFileName());
         }
 
@@ -339,9 +339,9 @@ public final class ConfigProfiles {
     public synchronized String importCode(String text) throws ProfileException {
         try {
             return this.importRoot(ProfileCodes.decode(text), "Shared profile");
-        } catch (ProfileException var3) {
-            LOGGER.warn("[Anubis] Share code import failed ({} characters on the clipboard): {}", text == null ? 0 : text.length(), var3.getMessage());
-            throw var3;
+        } catch (ProfileException e) {
+            LOGGER.warn("[Anubis] Share code import failed ({} characters on the clipboard): {}", text == null ? 0 : text.length(), e.getMessage());
+            throw e;
         }
     }
 
@@ -399,8 +399,8 @@ public final class ConfigProfiles {
                 try {
                     this.load(match.name());
                     loaded.add(match.name());
-                } catch (ProfileException var12) {
-                    LOGGER.warn("[Anubis] Could not load profile '{}' for {}: {}", new Object[]{match.name(), joined, var12.getMessage()});
+                } catch (ProfileException e) {
+                    LOGGER.warn("[Anubis] Could not load profile '{}' for {}: {}", new Object[]{match.name(), joined, e.getMessage()});
                 }
             }
 
@@ -470,8 +470,8 @@ public final class ConfigProfiles {
                     yield friends;
                 }
             });
-        } catch (RuntimeException var5) {
-            LOGGER.warn("[Anubis] Failed to capture the {} part of a profile", part.key, var5);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Anubis] Failed to capture the {} part of a profile", part.key, e);
             throw new ProfileException("Could not read your current " + part.label);
         }
     }
@@ -500,8 +500,8 @@ public final class ConfigProfiles {
                     }
                 }
             };
-        } catch (RuntimeException var4) {
-            LOGGER.warn("[Anubis] Failed to apply the {} part of a profile", part.key, var4);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Anubis] Failed to apply the {} part of a profile", part.key, e);
             return false;
         }
     }
@@ -539,8 +539,8 @@ public final class ConfigProfiles {
             }
 
             return kept;
-        } catch (RuntimeException var7) {
-            LOGGER.warn("[Anubis] Failed to filter a profile for sharing", var7);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Anubis] Failed to filter a profile for sharing", e);
             throw new ProfileException(failure);
         }
     }
@@ -610,7 +610,7 @@ public final class ConfigProfiles {
             int format;
             try {
                 format = root.get("anubisProfile").getAsInt();
-            } catch (RuntimeException var11) {
+            } catch (RuntimeException ignored) {
                 throw new ProfileException("That isn't an Anubis profile");
             }
 
@@ -686,20 +686,20 @@ public final class ConfigProfiles {
             if (Files.size(path) > 33554432L) {
                 throw new ProfileException(name + " is too large to open");
             } else {
-                ConfigProfiles.Contents var5;
+                ConfigProfiles.Contents contents2;
                 try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                     JsonElement parsed = JsonParser.parseReader(reader);
                     if (!parsed.isJsonObject()) {
                         throw new ProfileException(name + " isn't a profile file");
                     }
 
-                    var5 = parse(parsed.getAsJsonObject(), true, false);
+                    contents2 = parse(parsed.getAsJsonObject(), true, false);
                 }
 
-                return var5;
+                return contents2;
             }
-        } catch (RuntimeException | IOException var8) {
-            LOGGER.warn("[Anubis] Failed to read profile '{}'", name, var8);
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis] Failed to read profile '{}'", name, e);
             throw new ProfileException("Could not read " + name);
         }
     }
@@ -727,11 +727,11 @@ public final class ConfigProfiles {
 
             try {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException var11) {
+            } catch (IOException ignored) {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (RuntimeException | IOException var13) {
-            LOGGER.warn("[Anubis] Failed to save profile '{}'", name, var13);
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis] Failed to save profile '{}'", name, e);
             throw new ProfileException("Could not save " + name);
         }
 
@@ -818,8 +818,8 @@ public final class ConfigProfiles {
                         profiles.add(this.header(name, file));
                     }
                 }
-            } catch (IOException var11) {
-                LOGGER.warn("[Anubis] Failed to list profiles", var11);
+            } catch (IOException e) {
+                LOGGER.warn("[Anubis] Failed to list profiles", e);
             }
 
             Set<String> names = new HashSet<>();
@@ -857,8 +857,8 @@ public final class ConfigProfiles {
                 }
 
                 Files.writeString(marker, "Profiles here were moved to format 2.\n", StandardCharsets.UTF_8);
-            } catch (RuntimeException | IOException var10) {
-                LOGGER.warn("[Anubis] Failed to move old profiles to the current format", var10);
+            } catch (RuntimeException | IOException e) {
+                LOGGER.warn("[Anubis] Failed to move old profiles to the current format", e);
             }
         }
     }
@@ -896,8 +896,8 @@ public final class ConfigProfiles {
                                     }
 
                                     installed.add(key);
-                                } catch (ProfileException var13) {
-                                    LOGGER.warn("[Anubis] Could not add the bundled profile '{}': {}", name, var13.getMessage());
+                                } catch (ProfileException e) {
+                                    LOGGER.warn("[Anubis] Could not add the bundled profile '{}': {}", name, e.getMessage());
                                 }
                             }
                         }
@@ -909,8 +909,8 @@ public final class ConfigProfiles {
 
                     Files.createDirectories(dir);
                     Files.write(marker, installed, StandardCharsets.UTF_8);
-                } catch (RuntimeException | IOException var14) {
-                    LOGGER.warn("[Anubis] Failed to add the bundled profiles", var14);
+                } catch (RuntimeException | IOException e) {
+                    LOGGER.warn("[Anubis] Failed to add the bundled profiles", e);
                 }
             }
         }
@@ -935,8 +935,8 @@ public final class ConfigProfiles {
 
             this.write(name, parse(root, true, true));
             LOGGER.info("[Anubis] Moved profile '{}' to the current format", name);
-        } catch (RuntimeException | ProfileException | IOException var9) {
-            LOGGER.warn("[Anubis] Could not move profile '{}' to the current format", name, var9);
+        } catch (RuntimeException | ProfileException | IOException e) {
+            LOGGER.warn("[Anubis] Could not move profile '{}' to the current format", name, e);
         }
     }
 
@@ -951,7 +951,7 @@ public final class ConfigProfiles {
                 this.headers.put(name, new ConfigProfiles.Header(attributes.lastModifiedTime(), attributes.size(), profile));
                 return profile;
             }
-        } catch (IOException var6) {
+        } catch (IOException ignored) {
             return new ConfigProfiles.Profile(name, Set.of(), List.of(), true);
         }
     }
@@ -969,8 +969,8 @@ public final class ConfigProfiles {
                 reader.beginObject();
 
                 while (reader.hasNext()) {
-                    String var7 = reader.nextName();
-                    switch (var7) {
+                    String str = reader.nextName();
+                    switch (str) {
                         case "anubisProfile":
                             format = reader.nextInt();
                             break;
@@ -990,19 +990,19 @@ public final class ConfigProfiles {
                 }
 
                 reader.endObject();
-            } catch (Throwable var10) {
+            } catch (Throwable e) {
                 try {
                     reader.close();
-                } catch (Throwable var9) {
-                    var10.addSuppressed(var9);
+                } catch (Throwable suppressed) {
+                    e.addSuppressed(suppressed);
                 }
 
-                throw var10;
+                throw e;
             }
 
             reader.close();
-        } catch (RuntimeException | IOException var11) {
-            LOGGER.warn("[Anubis] Failed to read profile '{}'", name, var11);
+        } catch (RuntimeException | IOException e) {
+            LOGGER.warn("[Anubis] Failed to read profile '{}'", name, e);
             return new ConfigProfiles.Profile(name, Set.of(), List.of(), true);
         }
 
